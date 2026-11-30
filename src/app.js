@@ -87,7 +87,7 @@ function currentDesign() {
   if (useAiData()) d = S.ai;
   else { if (!S.src) return S.ai; S.rule = designDeck(S.src, designOpts()); d = S.rule; }
   const out = JSON.parse(JSON.stringify(d));
-  const cc = conceptOf(store.get('concept', 'report'));
+  const cc = conceptOf(store.get('concept', 'hsref'));
   out.deck.concept = cc.cls || 'c-report';
   out.deck.theme = cc.id === 'dark' ? 'dark' : opt.theme();
   out.deck.protagonist = $('#protag').value.trim() || out.deck.protagonist || null;
@@ -386,9 +386,16 @@ $('#aiRun').onclick = async () => {
 };
 
 /* ── 디자인 컨셉 고르기 ── */
-const CONCEPT_SWATCH = { report: 'linear-gradient(90deg,#1c4f9c 0 40%,#fff 40%)', editorial: 'linear-gradient(90deg,#f6f1e7 0 70%,#a23b2a 70%)', swiss: 'linear-gradient(90deg,#111 0 30%,#fff 30% 80%,#e63312 80%)', dark: 'linear-gradient(90deg,#0f1830 0 75%,#3fbf8a 75%)', data: 'linear-gradient(90deg,#c9ced8 0 60%,#1c4f9c 60%)', warm: 'linear-gradient(90deg,#fbf6ec 0 50%,#7bbf8e 50% 75%,#8cc3e8 75%)', free: 'repeating-linear-gradient(45deg,#eef3fb 0 6px,#dfe7f5 6px 12px)' };
+/* 디자인 제작 지침(② AI 디자인에 쓰임) */
+const DPROMPT_DEFAULT = $('#tpl-dprompt').textContent.trim();
+$('#dprompt').value = store.get('dprompt', DPROMPT_DEFAULT);
+$('#editDPrompt').onclick = () => { $('#dpromptBox').hidden = !$('#dpromptBox').hidden; };
+$('#dprompt').addEventListener('input', () => store.set('dprompt', $('#dprompt').value));
+$('#resetDPrompt').onclick = () => { $('#dprompt').value = DPROMPT_DEFAULT; store.set('dprompt', DPROMPT_DEFAULT); toast('처음 디자인 지침으로 되돌렸습니다'); };
+$('#saveDPrompt').onclick = () => download('디자인_제작_프롬프트.txt', new Blob(['﻿' + $('#dprompt').value], { type: 'text/plain' }));
+const CONCEPT_SWATCH = { hsref: 'linear-gradient(90deg,#F5F7F4 0 46%,#2E9B57 46% 64%,#F0731F 64% 82%,#1F3F8F 82%)', report: 'linear-gradient(90deg,#1c4f9c 0 40%,#fff 40%)', editorial: 'linear-gradient(90deg,#f6f1e7 0 70%,#a23b2a 70%)', swiss: 'linear-gradient(90deg,#111 0 30%,#fff 30% 80%,#e63312 80%)', dark: 'linear-gradient(90deg,#0f1830 0 75%,#3fbf8a 75%)', data: 'linear-gradient(90deg,#c9ced8 0 60%,#1c4f9c 60%)', warm: 'linear-gradient(90deg,#fbf6ec 0 50%,#7bbf8e 50% 75%,#8cc3e8 75%)', free: 'repeating-linear-gradient(45deg,#eef3fb 0 6px,#dfe7f5 6px 12px)' };
 function renderConcepts() {
-  const cur = store.get('concept', 'report');
+  const cur = store.get('concept', 'hsref');
   $('#concepts').innerHTML = DESIGN_CONCEPTS.map(c => `<button data-v="${c.id}" class="${c.id === cur ? 'on' : ''}" title="${escH(c.brief || c.tip)}"><i style="background:${CONCEPT_SWATCH[c.id]}"></i><b>${escH(c.name)}</b><span>${escH(c.tip)}</span></button>`).join('');
 }
 $('#concepts').addEventListener('click', e => {
@@ -409,9 +416,9 @@ $('#aiDesign').onclick = async () => {
     /* 디자인에 넘길 데이터: AI 연출이 있으면 그것, 없으면 규칙 연출 */
     if (opt.mode() === 'aihtml') document.querySelector('input[name=mode][value=' + (S.ai ? 'ai' : 'rule') + ']').checked = true;
     const d = currentDesign();
-    const cc = conceptOf(store.get('concept', 'report'));
+    const cc = conceptOf(store.get('concept', 'hsref'));
     const req = [cc.brief ? `컨셉 「${cc.name}」 — ${cc.brief}` : '', $('#aiReq').value.trim() ? '덧붙임: ' + $('#aiReq').value.trim() : ''].filter(Boolean).join('\n');
-    S.engine = await runAiEngine(cfg, d, $('#prompt').value, req, t => msg(t));
+    S.engine = await runAiEngine(cfg, d, $('#prompt').value, req, t => msg(t), undefined, $('#dprompt').value);
     S.engines = (S.engines || []).concat([S.engine]).slice(-5);
     document.querySelector('input[name=mode][value=aihtml]').checked = true;
     msg(`새 디자인을 받았습니다 (${Math.round(S.engine.length / 1024)}KB) — 마음에 안 들면 한 번 더 누르면 다른 디자인이 나옵니다`);

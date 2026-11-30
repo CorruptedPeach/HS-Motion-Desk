@@ -176,6 +176,8 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
       <p class="mut">① 원본을 넣은 뒤 「프롬프트 복사」 → ② AI(Claude 등)에 붙여 넣기 → ③ 받은 JSON 을 아래에 붙여 넣고 「이 설계로 만들기」. PDF·워드 원본은 AI 에 파일을 직접 올리고 JSON 만 받아 와도 됩니다(그림은 빠집니다).</p>
       <div class="row"><button class="btn pri sm" id="copyPrompt">프롬프트 + 원본 복사</button><button class="btn sm" id="editPrompt">지침 고치기</button><a class="btn sm" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기</a></div>
       <div id="promptBox" hidden><textarea id="prompt" rows="14"></textarea><div class="row"><button class="btn sm" id="resetPrompt">처음 지침으로</button><span class="mut">이 브라우저에 저장됩니다</span></div></div>
+      <div class="row"><button class="btn sm" id="editDPrompt">디자인 제작 지침 보기·고치기</button><span class="mut">「② 디자인 새로 만들기」에 쓰입니다</span></div>
+      <div id="dpromptBox" hidden><textarea id="dprompt" rows="16"></textarea><div class="row"><button class="btn sm" id="resetDPrompt">처음 디자인 지침으로</button><button class="btn sm" id="saveDPrompt">파일로 내려받기</button></div></div>
       <textarea id="aiJson" rows="12" placeholder="AI 가 준 JSON 을 여기에 붙여 넣으세요"></textarea>
       <div class="row"><button class="btn pri sm" id="applyAi">이 설계로 만들기</button><button class="btn sm" id="backRule">규칙 연출로 돌아가기</button></div>
       <div class="mut" id="aiMsg"></div>
@@ -188,6 +190,7 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
 <script type="text/plain" id="tpl-css">@PLAYER_CSS@</script>
 <script type="text/plain" id="tpl-js">@PLAYER_JS@</script>
 <script type="text/plain" id="tpl-prompt">@PROMPT@</script>
+<script type="text/plain" id="tpl-dprompt">@DESIGN_PROMPT@</script>
 <script>
 const APP_VERSION = '@VERSION@';
 const APP_BUILD = +'@BUILD@';

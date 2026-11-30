@@ -15,6 +15,8 @@ const AI_SYSTEM = '너는 사용자가 준 작업 지침을 그대로 따르는 
 
 /* ── 디자인 컨셉 ── AI 새 디자인에는 brief 로, 기본 디자인에는 cls(플레이어 스타일)로 쓴다 */
 const DESIGN_CONCEPTS = [
+  { id: 'hsref', name: '한서 ESG 보고서형', cls: 'c-ref', tip: '레퍼런스 스타일: 종이색·분류 3색·짙은 강조 카드',
+    brief: '디자인 지침의 레퍼런스(한서대 ESG 발표 HTML)와 같은 결로: 종이색 바탕과 흰 카드, 분류 3색(원본 색 우선)과 3색 막대, 머리 라벨+결론형 제목, 짙은 강조 카드(결과·총점·요약 패널), 아주 큰 숫자, 사진은 크게, 배치 패턴 A~N 을 장마다 바꿔 가며, 단계 공개·탭·카드 이동 같은 눌러 보는 기능.' },
   { id: 'report', name: '단정한 보고서', cls: 'c-report', tip: '남색·흰 바탕, 표·그래프 중심',
     brief: '공공기관 성과 보고서. 흰 바탕에 남색 주조색, 넉넉한 여백과 정돈된 12단 그리드. 제목은 굵은 고딕, 본문은 읽기 쉬운 크기. 장식은 얇은 선과 작은 번호 정도로 절제하고, 그래프와 표가 주인공이 되게 한다.' },
   { id: 'editorial', name: '매거진 에디토리얼', cls: 'c-editorial', tip: '큰 세리프 제목, 비대칭 배치',
@@ -125,22 +127,24 @@ async function apiAsk(provider, key, model, text, signal) {
 }
 
 /* ── 새 디자인: AI 가 「발표 엔진」 HTML 을 새로 만든다. 데이터(검수된 JSON)는 프로그램이 넣는다 ── */
-function enginePrompt(design, basePrompt, req) {
-  const head = basePrompt.replace(/OUTPUT_MODE\s*=\s*\w+/, 'OUTPUT_MODE = html');
+/* 디자인 지침(레퍼런스에서 뽑은 것) + 데이터 형식(작업 지침의 JSON 형식 부분) + 프로그램과의 약속 */
+function enginePrompt(design, basePrompt, req, designPrompt) {
+  const spec = (basePrompt.match(/# JSON 형식[\s\S]*?(?=\n# HTML 모드|\n# 금지|$)/) || [''])[0];
+  const head = (designPrompt || basePrompt.replace(/OUTPUT_MODE\s*=\s*\w+/, 'OUTPUT_MODE = html')) + (spec ? '\n\n# 데이터 형식(참고)\n' + spec.replace(/^# JSON 형식[^\n]*\n/, '') : '');
   const data = { deck: design.deck, slides: design.slides.map(s => { const o = Object.assign({}, s); for (const k in o) if (k[0] === '_') delete o[k]; return o; }) };
   const kinds = [...new Set(data.slides.flatMap(s => (s.elements || []).map(e => e.kind)))];
   const types = [...new Set(data.slides.map(s => s.type))];
   return head + `
 
 # 이번 작업: 새 디자인의 발표 엔진 만들기
-- 아래 「데이터」(위 JSON 형식, 이미 검수됨)를 그리는 단일 HTML 파일을 **새로 디자인해** 만든다. 흔한 보고서 틀(제목+글머리표+카드 반복)에 머물지 말고, 내용에 어울리는 새로운 시각 언어(배치의 리듬, 크기 대비, 글꼴 조합, 도형·선·여백, 장 전환)를 정해 장마다 변주한다. 단 지침의 디자인·연출·금지 규칙(1600×900, 숫자·그래프 동기화, 시간 값, 속도 곡선, 이모지·보라색 그라데이션 금지 등)은 지킨다.
+- 아래 「데이터」(위 JSON 형식, 이미 검수됨)를 그리는 단일 HTML 파일을 **새로 디자인해** 만든다. 흔한 보고서 틀(제목+글머리표+카드 반복)에 머물지 말고, 내용에 어울리는 새로운 시각 언어(배치의 리듬, 크기 대비, 글꼴 조합, 도형·선·여백, 장 전환)를 정해 장마다 변주한다. 단 위 디자인 지침(1920×1080 무대, 장 머리 구조, 배치 패턴, 숫자·그래프 동기화, 속도 곡선, 금지 사항)은 지킨다.
 - 디자인 요청: ${req && req.trim() ? req.trim() : '내용과 청중에 맞게 자유롭게(단정하되 지루하지 않게)'}
 - 이 데이터에 나오는 장 유형: ${types.join(', ')} / 요소: ${kinds.join(', ')}
 - 계약(프로그램이 이 자리에 데이터를 넣는다. 반드시 지킨다):
   1. <script id="hsmd-data" type="application/json">{}<\/script> 와 <script id="hsmd-media" type="application/json">{}<\/script> 를 그대로 둔다(내용은 {}).
   2. 스크립트는 JSON.parse(document.getElementById('hsmd-data').textContent) 로 {deck, slides} 를 읽어 그린다. 그림은 hsmd-media 의 {이름: dataURI} 에서 image 요소의 src_ref 로 찾고, 로고는 media.__logo(있을 때만) 이다.
   3. 지침의 모든 장 유형과 요소 kind(kpi, hbar, vbar, line, share, table, bullets, process, timeline, cards, callout, note, image, agenda, free)를 그릴 수 있어야 한다(나중에 데이터가 바뀌어도 그려지도록). 모르는 kind 는 글로 보여 준다. 값은 숫자 또는 "1,234명" 같은 글자일 수 있다 — 글자면 원문 그대로 보여 주고 숫자 부분만 센다. vbar 는 values 또는 series, line 은 series, free 는 boxes(x·y·w·h 는 0~1 비율, paras 글, img 그림 이름).
-  4. window.HSMD_MODE 가 'print' 또는 'pdf' 이면(또는 location.hash 가 #print·#pdf) 모든 장을 움직임 없이 최종 상태로 차례대로 1600×900 한 쪽씩(@page{size:1600px 900px;margin:0}) 보여 준다. 'print' 일 때만 다 그린 뒤 window.print() 를 부른다.
+  4. window.HSMD_MODE 가 'print' 또는 'pdf' 이면(또는 location.hash 가 #print·#pdf) 모든 장을 움직임 없이 최종 상태로 차례대로 1920×1080 한 쪽씩(@page{size:1920px 1080px;margin:0}) 보여 준다(대기 화면·자동 오프닝은 빼고, 단계 공개는 모두 켠 상태). 'print' 일 때만 다 그린 뒤 window.print() 를 부른다.
   5. 다 그리면 window.__HSMD_READY__ = true 로 두고, window.parent !== window 이면 parent.postMessage({hsmd:'ready', slides: 장 수, overflow: [넘친 장 번호], errors: [그리기 오류]}, '*') 를 보낸다.
   6. 데이터의 글·숫자를 바꾸거나 원문에 없는 글·숫자를 덧붙이지 않는다(장식용 기호·쪽 번호 제외).
   7. 외부 연결은 Google Fonts 만. 슬라이드별 그리기는 try/catch 로 감싼다. 데이터를 화면에 넣을 때 이스케이프한다(<b> 만 예외).
@@ -156,8 +160,8 @@ function engineFromText(t) {
   if (a < 0 || b < a) return null;
   return s.slice(a, b + 7);
 }
-async function runAiEngine(cfg, design, basePrompt, req, onStep, signal) {
-  const text = enginePrompt(design, basePrompt, req);
+async function runAiEngine(cfg, design, basePrompt, req, onStep, signal, designPrompt) {
+  const text = enginePrompt(design, basePrompt, req, designPrompt);
   onStep(`${AI_PROVIDERS[cfg.provider].label}: 새 디자인을 만드는 중… (1~3분)`);
   let html = engineFromText(await aiAskOnce(cfg, text, signal, 'html'));
   if (!html || !/id=["']hsmd-data["']/.test(html)) {
