@@ -15,7 +15,7 @@ parts = {
     'PLAYER_CSS': read('player.css'),
     'PLAYER_JS': read('player.js'),
     'PROMPT': read('prompt.txt'),
-    'DESIGN_PROMPT': read('design_prompt.txt'),
+    'WRITE_PROMPT': read('write_prompt.txt'),
     'EXTRACT_JS': read('extract.js'),
     'DESIGN_JS': read('design.js'),
     'AI_JS': read('ai.js'),

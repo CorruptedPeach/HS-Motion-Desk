@@ -120,7 +120,7 @@ ipcMain.handle('ai:login', (_e, id) => webai.login(id));
 ipcMain.handle('ai:ask', async (_e, id, text, o) => {
   try {
     const r = await webai.ask(id, String(text || ''), {
-      expect: o && o.expect === 'html' ? 'html' : 'json', timeoutMs: o && o.expect === 'html' ? 15 * 60 * 1000 : undefined,
+      expect: o && ['html', 'sections'].includes(o.expect) ? o.expect : 'json', timeoutMs: o && ['html', 'sections'].includes(o.expect) ? 20 * 60 * 1000 : undefined,
       onProgress: p => { if (win && !win.isDestroyed()) win.webContents.send('ai:progress', p); }
     });
     log(`ask ${id} ${o && o.expect || 'json'} ${r.ok ? 'ok ' + r.text.length : r.code + ' ' + r.error}` + (r.diag ? '\n  진단: ' + JSON.stringify(r.diag) : ''));

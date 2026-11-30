@@ -118,7 +118,9 @@ async function ask(id, prompt, opts = {}) {
    *      답의 「복사」 버튼을 눌러 클립보드로 전체를 받는다(사용자 클립보드는 되돌려 놓는다)
    *   ③ 그래도 못 읽으면 무엇이 보였는지 진단을 남긴다 */
   const t0 = Date.now(), limit = new RegExp(c.limit, 'i'), maxMs = opts.timeoutMs || 10 * 60 * 1000;
-  const good = b => opts.expect === 'html' ? /<\/html>/i.test(b) && /hsmd-data/.test(b) : (o => !!o && Array.isArray(o.slides))(looseJson(b));
+  const good = b => opts.expect === 'html' ? /<\/html>/i.test(b) && /<section|hsmd-data/i.test(b)
+    : opts.expect === 'sections' ? /<section[\s>]/i.test(b) && /<\/section>/i.test(b)
+    : (o => !!o && Array.isArray(o.slides))(looseJson(b));
   const fromText = t => { const i = t.lastIndexOf('###BEGIN###'), j = t.lastIndexOf('###END###'); if (j > i && i >= 0) { const b = t.slice(i + 11, j); if (good(b)) return b; } return null; };
   const done = b => ({ ok: true, text: '###BEGIN###\n' + b + '\n###END###' });
   const progress = opts.onProgress || (() => {});
@@ -153,7 +155,7 @@ async function ask(id, prompt, opts = {}) {
     }
     if (idle >= 12) {
       /* 끊긴 답이라도 JSON·HTML 처럼 보이면 넘긴다(도구가 읽어 보고 안 되면 한 번 더 묻는다) */
-      const looks = t => opts.expect === 'html' ? /<!DOCTYPE html|<html/i.test(t) : /\{[\s\S]*"slides"/.test(t);
+      const looks = t => opts.expect === 'html' ? /<!DOCTYPE html|<html/i.test(t) : opts.expect === 'sections' ? /<section[\s>]/i.test(t) : /\{[\s\S]*"slides"/.test(t);
       if (copied && looks(copied)) return { ok: true, text: copied };
       const i = txt.lastIndexOf('###BEGIN###');
       if (i >= 0 && looks(txt.slice(i))) return { ok: true, text: txt.slice(i) };

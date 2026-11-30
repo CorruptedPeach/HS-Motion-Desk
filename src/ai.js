@@ -15,8 +15,11 @@ const AI_SYSTEM = '너는 사용자가 준 작업 지침을 그대로 따르는 
 
 /* ── 디자인 컨셉 ── AI 새 디자인에는 brief 로, 기본 디자인에는 cls(플레이어 스타일)로 쓴다 */
 const DESIGN_CONCEPTS = [
-  { id: 'hsref', name: '한서 ESG 보고서형', cls: 'c-ref', tip: '레퍼런스 스타일: 종이색·분류 3색·짙은 강조 카드',
-    brief: '디자인 지침의 레퍼런스(한서대 ESG 발표 HTML)와 같은 결로: 종이색 바탕과 흰 카드, 분류 3색(원본 색 우선)과 3색 막대, 머리 라벨+결론형 제목, 짙은 강조 카드(결과·총점·요약 패널), 아주 큰 숫자, 사진은 크게, 배치 패턴 A~N 을 장마다 바꿔 가며, 단계 공개·탭·카드 이동 같은 눌러 보는 기능.' },
+  { id: 'auto', name: '내용에 맞게(추천)', cls: 'c-ref', tip: '두 예시 중 내용에 맞는 쪽으로', brief: '' },
+  { id: 'briefing', name: '데이터 브리핑형', cls: 'c-report', tip: '예시: THE 지속가능성 영향 평가 2026',
+    brief: '「THE 지속가능성 영향 평가 2026」처럼: 흰 바탕, 장 머리 (a) 브리핑형(번호+결론 제목+오른쪽 태그+먹색 선), 표+KPI 전환(이전→현재)+해석 상자, 분류 공식색 칩, 반복 단위 장은 같은 틀(KPI 패널+막대 쌍+해석 목록), 촘촘하지만 읽기 쉬운 데이터 화면.' },
+  { id: 'story', name: '스토리 공유형', cls: 'c-ref', tip: '예시: 타 대학 ESG 우수사례',
+    brief: '「타 대학 ESG 우수사례」처럼: 종이색 바탕, 장 머리 (b) 스토리형(라벨+큰 결론 제목), 큰 글씨, 한 줄 요약 장, 영역 색으로 장 묶음 바탕, 통계 카드·분포 막대·사례 카드 2×2·부서별 표·탐색기·요청 장(호박색)·로드맵, 짙은 표지와 끝.' },
   { id: 'report', name: '단정한 보고서', cls: 'c-report', tip: '남색·흰 바탕, 표·그래프 중심',
     brief: '공공기관 성과 보고서. 흰 바탕에 남색 주조색, 넉넉한 여백과 정돈된 12단 그리드. 제목은 굵은 고딕, 본문은 읽기 쉬운 크기. 장식은 얇은 선과 작은 번호 정도로 절제하고, 그래프와 표가 주인공이 되게 한다.' },
   { id: 'editorial', name: '매거진 에디토리얼', cls: 'c-editorial', tip: '큰 세리프 제목, 비대칭 배치',
@@ -126,33 +129,7 @@ async function apiAsk(provider, key, model, text, signal) {
   throw new Error('알 수 없는 AI: ' + provider);
 }
 
-/* ── 새 디자인: AI 가 「발표 엔진」 HTML 을 새로 만든다. 데이터(검수된 JSON)는 프로그램이 넣는다 ── */
-/* 디자인 지침(레퍼런스에서 뽑은 것) + 데이터 형식(작업 지침의 JSON 형식 부분) + 프로그램과의 약속 */
-function enginePrompt(design, basePrompt, req, designPrompt) {
-  const spec = (basePrompt.match(/# JSON 형식[\s\S]*?(?=\n# HTML 모드|\n# 금지|$)/) || [''])[0];
-  const head = (designPrompt || basePrompt.replace(/OUTPUT_MODE\s*=\s*\w+/, 'OUTPUT_MODE = html')) + (spec ? '\n\n# 데이터 형식(참고)\n' + spec.replace(/^# JSON 형식[^\n]*\n/, '') : '');
-  const data = { deck: design.deck, slides: design.slides.map(s => { const o = Object.assign({}, s); for (const k in o) if (k[0] === '_') delete o[k]; return o; }) };
-  const kinds = [...new Set(data.slides.flatMap(s => (s.elements || []).map(e => e.kind)))];
-  const types = [...new Set(data.slides.map(s => s.type))];
-  return head + `
-
-# 이번 작업: 새 디자인의 발표 엔진 만들기
-- 아래 「데이터」(위 JSON 형식, 이미 검수됨)를 그리는 단일 HTML 파일을 **새로 디자인해** 만든다. 흔한 보고서 틀(제목+글머리표+카드 반복)에 머물지 말고, 내용에 어울리는 새로운 시각 언어(배치의 리듬, 크기 대비, 글꼴 조합, 도형·선·여백, 장 전환)를 정해 장마다 변주한다. 단 위 디자인 지침(1920×1080 무대, 장 머리 구조, 배치 패턴, 숫자·그래프 동기화, 속도 곡선, 금지 사항)은 지킨다.
-- 디자인 요청: ${req && req.trim() ? req.trim() : '내용과 청중에 맞게 자유롭게(단정하되 지루하지 않게)'}
-- 이 데이터에 나오는 장 유형: ${types.join(', ')} / 요소: ${kinds.join(', ')}
-- 계약(프로그램이 이 자리에 데이터를 넣는다. 반드시 지킨다):
-  1. <script id="hsmd-data" type="application/json">{}<\/script> 와 <script id="hsmd-media" type="application/json">{}<\/script> 를 그대로 둔다(내용은 {}).
-  2. 스크립트는 JSON.parse(document.getElementById('hsmd-data').textContent) 로 {deck, slides} 를 읽어 그린다. 그림은 hsmd-media 의 {이름: dataURI} 에서 image 요소의 src_ref 로 찾고, 로고는 media.__logo(있을 때만) 이다.
-  3. 지침의 모든 장 유형과 요소 kind(kpi, hbar, vbar, line, share, table, bullets, process, timeline, cards, callout, note, image, agenda, free)를 그릴 수 있어야 한다(나중에 데이터가 바뀌어도 그려지도록). 모르는 kind 는 글로 보여 준다. 값은 숫자 또는 "1,234명" 같은 글자일 수 있다 — 글자면 원문 그대로 보여 주고 숫자 부분만 센다. vbar 는 values 또는 series, line 은 series, free 는 boxes(x·y·w·h 는 0~1 비율, paras 글, img 그림 이름).
-  4. window.HSMD_MODE 가 'print' 또는 'pdf' 이면(또는 location.hash 가 #print·#pdf) 모든 장을 움직임 없이 최종 상태로 차례대로 1920×1080 한 쪽씩(@page{size:1920px 1080px;margin:0}) 보여 준다(대기 화면·자동 오프닝은 빼고, 단계 공개는 모두 켠 상태). 'print' 일 때만 다 그린 뒤 window.print() 를 부른다.
-  5. 다 그리면 window.__HSMD_READY__ = true 로 두고, window.parent !== window 이면 parent.postMessage({hsmd:'ready', slides: 장 수, overflow: [넘친 장 번호], errors: [그리기 오류]}, '*') 를 보낸다.
-  6. 데이터의 글·숫자를 바꾸거나 원문에 없는 글·숫자를 덧붙이지 않는다(장식용 기호·쪽 번호 제외).
-  7. 외부 연결은 Google Fonts 만. 슬라이드별 그리기는 try/catch 로 감싼다. 데이터를 화면에 넣을 때 이스케이프한다(<b> 만 예외).
-- 출력: 첫 줄 ###BEGIN###, 그다음 <!DOCTYPE html> 부터 </html> 까지 파일 전체, 마지막 줄 ###END###. 아티팩트·캔버스·미리보기 기능을 쓰지 말고 답변 안에 코드 그대로 적는다. 설명은 쓰지 않는다.
-
-# 데이터(디자인 참고용. 실제 데이터는 프로그램이 hsmd-data 에 넣는다)
-${JSON.stringify(data)}`;
-}
+/* ── 답에서 HTML 파일 꺼내기 ── */
 function engineFromText(t) {
   let s = String(t || '');
   const m = s.match(/###BEGIN###([\s\S]*?)(?:###END###|$)/); if (m) s = m[1];
@@ -160,17 +137,71 @@ function engineFromText(t) {
   if (a < 0 || b < a) return null;
   return s.slice(a, b + 7);
 }
-async function runAiEngine(cfg, design, basePrompt, req, onStep, signal, designPrompt) {
-  const text = enginePrompt(design, basePrompt, req, designPrompt);
-  onStep(`${AI_PROVIDERS[cfg.provider].label}: 새 디자인을 만드는 중… (1~3분)`);
-  let html = engineFromText(await aiAskOnce(cfg, text, signal, 'html'));
-  if (!html || !/id=["']hsmd-data["']/.test(html)) {
-    onStep('디자인 답이 약속한 형식이 아니라 한 번 더 묻습니다');
-    html = engineFromText(await aiAskOnce(cfg, text + '\n\n# 다시 요청\n앞선 답에서 HTML 전체를 찾지 못했거나 <script id="hsmd-data"> 자리가 없었습니다. 계약 1~7을 지켜 ###BEGIN### 과 ###END### 사이에 파일 전체만 적어 주세요.', signal, 'html'));
+/* ── 완성본 쓰기: AI 가 발표자료 HTML 을 직접 쓴다(작성 지침 = write_prompt) ──
+ *   원본이 길면 나눠 쓴다: 1번째 요청이 디자인(CSS·공용 스크립트)과 앞 장들을 쓰고,
+ *   다음 요청들은 같은 CSS 를 받아 section 들만 쓴다 → <!--HSMD:MORE--> 자리에 이어 붙인다. */
+const WRITE_CHUNK = 16;
+function writeGroups(src) {
+  const ns = src ? visibleSlideNos(src) : [];
+  if (src && src.type === 'pptx' && ns.length > WRITE_CHUNK + 4) { const g = []; for (let i = 0; i < ns.length; i += WRITE_CHUNK) g.push(ns.slice(i, i + WRITE_CHUNK)); return g; }
+  return [null];
+}
+function writeFirstPrompt(src, wp, req, protag, groups) {
+  const only = groups[0], rules = [];
+  if (req && req.trim()) rules.push('디자인 요청: ' + req.trim());
+  if (protag) rules.push('주인공 항목(표·그래프에서 강조): ' + protag);
+  if (only) {
+    rules.push(`원본이 길어 ${groups.length}번에 나눠 쓴다. 이번은 1번째: 표지 · 핵심 결과(한눈에 보기) · 목차 · 슬라이드 ${only[0]}~${only[only.length - 1]} 의 내용까지.`);
+    rules.push('나머지 장은 다음 요청에서 이 파일의 CSS 클래스로 section 만 이어 붙인다. 그러니 공용 스크립트는 나중에 붙는 section 도 처리해야 하고, 마지막 section 뒤 <!--HSMD:MORE--> 를 꼭 둔다. 끝(감사합니다) 장은 만들지 않는다.');
+    rules.push('핵심 결과·목차는 아래 「전체 개요」를 보고 덱 전체 기준으로 만든다.');
+  }
+  return wp + '\n\n# 이번 작업\n' + (rules.length ? rules.map(r => '- ' + r).join('\n') : '- 지침대로 완성본 전체를 쓴다.') +
+    (only ? '\n\n# 전체 개요(장 제목만)\n' + visibleSlideNos(src).map(n => { const s = src.slides.find(x => x.n === n); const t = s && s.shapes.find(x => x.kind === 'text' && /title/i.test(x.phType || '')); return `- 슬라이드 ${n}: ${t ? t.paras.map(p => p.text).join(' ') : ''}`; }).join('\n') : '') +
+    '\n\n# 입력\n' + (src ? outlineText(src, only) : '(원본 없음)');
+}
+function writeNextPrompt(src, wp, req, html, only, k, total) {
+  const css = ((html.match(/<style[^>]*>([\s\S]*?)<\/style>/i) || [])[1] || '').slice(0, 24000);
+  const secs = html.match(/<section[\s\S]*?<\/section>/gi) || [];
+  const sample = secs.slice(1, 4).join('\n').slice(0, 9000);
+  const last = k === total - 1;
+  return wp + '\n\n# 이번 작업: 이어 쓰기 (' + (k + 1) + '/' + total + ')\n' +
+    `- 앞 요청에서 이 발표자료의 디자인과 앞 장 ${secs.length}개를 이미 만들었다. 이번에는 슬라이드 ${only[0]}~${only[only.length - 1]} 의 장들만 쓴다.\n` +
+    '- 아래 「이미 정한 CSS」의 클래스와 「앞 장 예시」의 구조·장 머리·색 체계를 그대로 따른다. 새 CSS 가 꼭 필요하면 section 안에 <style> 을 짧게 둔다.\n' +
+    '- 출력은 <section class="slide" …> … </section> 들만. <!DOCTYPE>·<html>·<head>·공용 스크립트는 쓰지 않는다.\n' +
+    (last ? '- 이번이 마지막이다: 원본에 시사점·요청이 있으면 그 장들과, 맨 끝에 끝(감사합니다) 장을 넣는다.\n' : '- 끝(감사합니다) 장은 아직 만들지 않는다.\n') +
+    (req && req.trim() ? '- 디자인 요청: ' + req.trim() + '\n' : '') +
+    '- 출력 형식: 첫 줄 ###BEGIN###, section 들, 마지막 줄 ###END###.\n\n# 이미 정한 CSS\n' + css + '\n\n# 앞 장 예시\n' + sample + '\n\n# 입력\n' + outlineText(src, only);
+}
+function sectionsFromText(t) {
+  let s = String(t || '');
+  const m = s.match(/###BEGIN###([\s\S]*?)(?:###END###|$)/); if (m) s = m[1];
+  const a = s.search(/<section[\s>]/i), b = s.toLowerCase().lastIndexOf('</section>');
+  return a >= 0 && b > a ? s.slice(a, b + 10) : null;
+}
+function insertSections(html, secs) {
+  if (html.includes('<!--HSMD:MORE-->')) return html.replace('<!--HSMD:MORE-->', secs + '\n<!--HSMD:MORE-->');
+  const b = html.toLowerCase().lastIndexOf('</section>');
+  return b >= 0 ? html.slice(0, b + 10) + '\n' + secs + html.slice(b + 10) : html;
+}
+async function runAiWrite(cfg, src, wp, req, protag, onStep, signal) {
+  const groups = writeGroups(src), L = AI_PROVIDERS[cfg.provider].label;
+  onStep(`${L}: 발표자료를 쓰는 중… ${groups.length > 1 ? `(1/${groups.length}) ` : ''}(2~5분)`);
+  const q1 = writeFirstPrompt(src, wp, req, protag, groups);
+  let html = engineFromText(await aiAskOnce(cfg, q1, signal, 'html'));
+  if (!html || !/<section/i.test(html)) {
+    onStep('답에서 HTML 파일을 찾지 못해 한 번 더 묻습니다');
+    html = engineFromText(await aiAskOnce(cfg, q1 + '\n\n# 다시 요청\n앞선 답에서 HTML 파일 전체를 찾지 못했습니다. ###BEGIN### 과 ###END### 사이에 <!DOCTYPE html> 부터 </html> 까지 파일 전체만 적어 주세요.', signal, 'html'));
   }
   if (!html) throw new Error('AI 답에서 HTML 파일을 찾지 못했습니다.');
-  if (!/id=["']hsmd-data["']/.test(html)) throw new Error('AI 디자인에 데이터 자리(hsmd-data)가 없습니다.');
-  return html;
+  for (let k = 1; k < groups.length; k++) {
+    onStep(`${L}: 이어 쓰는 중… (${k + 1}/${groups.length})`);
+    const q = writeNextPrompt(src, wp, req, html, groups[k], k, groups.length);
+    let secs = sectionsFromText(await aiAskOnce(cfg, q, signal, 'sections'));
+    if (!secs) secs = sectionsFromText(await aiAskOnce(cfg, q + '\n\n# 다시 요청\nsection 들만 ###BEGIN### 과 ###END### 사이에 적어 주세요.', signal, 'sections'));
+    if (!secs) throw new Error(`${k + 1}번째 묶음에서 장을 받지 못했습니다.`);
+    html = insertSections(html, secs);
+  }
+  return { html, asks: groups.length };
 }
 
 /* ── 한 번 묻기(웹 로그인 또는 API) ── */

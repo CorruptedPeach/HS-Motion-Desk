@@ -104,13 +104,14 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
         <input type="text" id="aiModel" placeholder="모델" style="margin-top:6px">
         <p class="mut" style="margin:6px 0 0">키는 이 PC 에만 저장되고 해당 AI 회사로만 보냅니다. 쓴 만큼 과금됩니다. <a href="#" id="aiKeyLink" target="_blank" rel="noopener">키 만들기</a></p>
       </div>
-      <button class="btn pri" id="aiRun" style="width:100%;margin-top:12px" disabled>① AI 로 연출하기 <small style="font-weight:400">(결론형 제목·유형)</small></button>
-      <textarea id="aiReq" rows="2" placeholder="디자인 덧붙임(선택) — 아래 「디자인 컨셉」에 더해 원하는 것. 예: 학교 남색·초록 유지 / 사진 크게 / 숫자는 더 크게" style="margin-top:10px;font-family:inherit;font-size:13px"></textarea>
-      <button class="btn pri" id="aiDesign" style="width:100%;margin-top:6px;background:#2f8f83;border-color:#2f8f83" disabled>② AI 로 디자인 새로 만들기</button>
+      <button class="btn pri" id="aiRun" hidden disabled>AI 설계(JSON)</button>
+      <textarea id="aiReq" rows="2" placeholder="요청 덧붙임(선택) — 청중·목적·강조할 점. 예: 보직자 회의용, 2027 참가 전략을 결론으로 / 사진 크게" style="margin-top:10px;font-family:inherit;font-size:13px"></textarea>
+      <button class="btn pri" id="aiDesign" style="width:100%;margin-top:8px;padding:12px" disabled>AI 로 발표자료 만들기</button>
+      <p class="mut" style="margin:6px 0 0">AI 가 원본을 편집해 완성본 HTML 을 직접 씁니다(2~5분, 긴 원본은 나눠 씀). 다시 누르면 다른 판이 나옵니다.</p>
       <div class="mut" id="aiRunMsg" style="margin-top:6px"></div>
-      <label class="r" style="margin-top:10px"><input type="radio" name="mode" value="rule" checked><span>규칙 연출 보기<small>AI 없이 바로 만든 결과</small></span></label>
-      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 연출 보기<small>AI 가 준 설계(붙여넣기 포함) · 기본 디자인</small></span></label>
-      <label class="r"><input type="radio" name="mode" value="aihtml"><span>AI 디자인 보기<small>AI 가 새로 만든 디자인 + 위 설계</small></span></label>
+      <label class="r" style="margin-top:10px"><input type="radio" name="mode" value="aihtml"><span>AI 완성본 보기<small>AI 가 쓴 발표자료(최종본)</small></span></label>
+      <label class="r"><input type="radio" name="mode" value="rule" checked><span>기본 미리보기<small>AI 없이 바로 만든 참고용</small></span></label>
+      <label class="r" hidden><input type="radio" name="mode" value="ai"><span>AI 설계(JSON) 보기</span></label>
     </div>
     <div class="sec">
       <h3>디자인 컨셉 <small class="mut">기본 디자인과 AI 새 디자인에 함께 쓰입니다</small></h3>
@@ -173,13 +174,13 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
     <div class="pane on" id="p-chk"><ul class="chk" id="checks"><li class="info"><i>i</i><span>아직 만든 발표자료가 없습니다.</span></li></ul></div>
     <div class="pane" id="p-out"><p class="mut">제목을 고치거나 체크를 풀어 장을 빼면 바로 다시 만듭니다. 결론형 제목(예: 「매출 3년 연속 증가: 120 → 145 → 171억」)으로 고쳐 보세요.</p><ol class="outl" id="outline"></ol></div>
     <div class="pane" id="p-ai">
-      <p class="mut">① 원본을 넣은 뒤 「프롬프트 복사」 → ② AI(Claude 등)에 붙여 넣기 → ③ 받은 JSON 을 아래에 붙여 넣고 「이 설계로 만들기」. PDF·워드 원본은 AI 에 파일을 직접 올리고 JSON 만 받아 와도 됩니다(그림은 빠집니다).</p>
-      <div class="row"><button class="btn pri sm" id="copyPrompt">프롬프트 + 원본 복사</button><button class="btn sm" id="editPrompt">지침 고치기</button><a class="btn sm" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기</a></div>
+      <p class="mut">앱 연동 없이 쓰는 길: ① 원본을 넣고 「프롬프트 + 원본 복사」 → ② AI 대화창(Claude 등)에 붙여 넣기 → ③ 받은 HTML(또는 JSON)을 아래에 붙여 넣고 「이 답으로 만들기」. 그림 자리는 앱이 원본 그림으로 채웁니다.</p>
+      <div class="row"><button class="btn pri sm" id="copyPrompt">프롬프트 + 원본 복사</button><button class="btn sm" id="editPrompt" hidden>JSON 지침</button><a class="btn sm" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기</a></div>
       <div id="promptBox" hidden><textarea id="prompt" rows="14"></textarea><div class="row"><button class="btn sm" id="resetPrompt">처음 지침으로</button><span class="mut">이 브라우저에 저장됩니다</span></div></div>
-      <div class="row"><button class="btn sm" id="editDPrompt">디자인 제작 지침 보기·고치기</button><span class="mut">「② 디자인 새로 만들기」에 쓰입니다</span></div>
-      <div id="dpromptBox" hidden><textarea id="dprompt" rows="16"></textarea><div class="row"><button class="btn sm" id="resetDPrompt">처음 디자인 지침으로</button><button class="btn sm" id="saveDPrompt">파일로 내려받기</button></div></div>
-      <textarea id="aiJson" rows="12" placeholder="AI 가 준 JSON 을 여기에 붙여 넣으세요"></textarea>
-      <div class="row"><button class="btn pri sm" id="applyAi">이 설계로 만들기</button><button class="btn sm" id="backRule">규칙 연출로 돌아가기</button></div>
+      <div class="row"><button class="btn sm" id="editWPrompt">작성 지침 보기·고치기</button><span class="mut">「AI 로 발표자료 만들기」에 쓰입니다</span></div>
+      <div id="wpromptBox" hidden><textarea id="wprompt" rows="18"></textarea><div class="row"><button class="btn sm" id="resetWPrompt">처음 작성 지침으로</button><button class="btn sm" id="saveWPrompt">파일로 내려받기</button></div></div>
+      <textarea id="aiJson" rows="12" placeholder="AI 가 준 HTML(또는 JSON)을 여기에 붙여 넣으세요"></textarea>
+      <div class="row"><button class="btn pri sm" id="applyAi">이 답으로 만들기</button><button class="btn sm" id="backRule">규칙 연출로 돌아가기</button></div>
       <div class="mut" id="aiMsg"></div>
     </div>
   </section>
@@ -190,7 +191,7 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
 <script type="text/plain" id="tpl-css">@PLAYER_CSS@</script>
 <script type="text/plain" id="tpl-js">@PLAYER_JS@</script>
 <script type="text/plain" id="tpl-prompt">@PROMPT@</script>
-<script type="text/plain" id="tpl-dprompt">@DESIGN_PROMPT@</script>
+<script type="text/plain" id="tpl-wprompt">@WRITE_PROMPT@</script>
 <script>
 const APP_VERSION = '@VERSION@';
 const APP_BUILD = +'@BUILD@';
