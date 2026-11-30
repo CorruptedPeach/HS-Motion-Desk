@@ -35,8 +35,18 @@ jobs:
       - name: 패키지 설치
         working-directory: desktop
         run: npm ci
-      - name: 설치 파일 만들어 Releases 에 올리기
+      - name: 설치 파일 만들기
         working-directory: desktop
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npx electron-builder --win --publish always
+        run: npx electron-builder --win --publish never
+      - name: 만든 파일 확인
+        shell: bash
+        run: ls -la desktop/dist && test -f desktop/dist/latest.yml && ls desktop/dist/*.exe
+      - name: Releases 에 올리기
+        uses: softprops/action-gh-release@v2
+        with:
+          name: HS Motion Deck 2 ${{ github.ref_name }}
+          fail_on_unmatched_files: true
+          files: |
+            desktop/dist/*.exe
+            desktop/dist/*.exe.blockmap
+            desktop/dist/latest.yml
