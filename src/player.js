@@ -8,7 +8,8 @@
   var deck = D.deck || {}, SL = D.slides || [], MEDIA = D.media || {};
   var EASE = 'cubic-bezier(.33,1,.68,1)';
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var PRINT = /print/.test(location.hash) || !!window.__PRINT__;
+  var PRINT = /print|pdf/.test(location.hash) || !!window.__PRINT__;
+  var AUTOPRINT = PRINT && !/pdf/.test(location.hash);
   var BUDGET = 2500;
   var protag = String(deck.protagonist || '').trim();
   var stage = document.getElementById('stage');
@@ -467,7 +468,7 @@
     document.documentElement.style.overflow = 'visible';
     document.documentElement.style.height = 'auto';
     slides.forEach(function (s) { s.classList.add('on'); play(s); });
-    var doPrint = function () { setTimeout(function () { window.print(); }, 400); };
+    var doPrint = function () { window.__HSMD_READY__ = true; if (AUTOPRINT) setTimeout(function () { window.print(); }, 400); };
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(doPrint); else doPrint();
   } else {
     scale(); addEventListener('resize', scale);

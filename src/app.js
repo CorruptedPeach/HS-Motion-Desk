@@ -117,6 +117,7 @@ async function make() {
     step(4, '만든 발표자료를 열어 확인하고 있습니다');
     renderOutline(d);
     renderChecks(baseChecks(d, html));
+    aiRefresh();
     setTimeout(() => { if (!S.frame) { renderChecks(baseChecks(d, html).concat([{ lv: 'warn', t: '미리보기 응답 없음', d: '화면 넘침 검사를 하지 못했습니다' }])); step(5, '완료'); } }, 6000);
   } catch (e) {
     console.error(e); step(-1, '실패: ' + e.message); toast('만들지 못했습니다: ' + e.message);
@@ -220,8 +221,10 @@ $('#outline').addEventListener('input', e => {
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 $('#saveHtml').onclick = () => { if (!S.html) return; download(`${S.base || '발표자료'}_동적발표.html`, new Blob([S.html], { type: 'text/html' })); toast('HTML 을 내려받았습니다 — 더블클릭하면 열립니다'); };
 $('#saveJson').onclick = () => { if (!S.design) return; const d = { deck: S.design.deck, slides: S.design.slides.map(s => { const o = Object.assign({}, s); delete o._key; return o; }), issues: S.design.issues || [] }; download(`${S.base || '발표자료'}_설계.json`, new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); };
-$('#present').onclick = () => { if (S.url) window.open(S.url, '_blank'); };
-$('#savePdf').onclick = () => { if (!S.url) return; const w = window.open(S.url + '#print', '_blank'); if (!w) toast('팝업이 막혔습니다. 주소창의 팝업 허용을 눌러 주세요.'); else toast('인쇄 창에서 「PDF로 저장」 · 「배경 그래픽」을 켜 주세요'); };
+$('#present').onclick = () => { if (window.HSMD_NATIVE) return window.HSMD_NATIVE.present(S.html); if (S.url) window.open(S.url, '_blank'); };
+$('#savePdf').onclick = async () => {
+  if (window.HSMD_NATIVE && S.html) { toast('PDF 를 만들고 있습니다…'); const r = await window.HSMD_NATIVE.savePdf(S.html, `${S.base || '발표자료'}_동적발표.pdf`, S.design.slides.length); if (r && r.ok) toast(`PDF 저장: ${r.pages || ''}쪽`); else if (r && !r.canceled) toast('PDF 실패: ' + (r.error || '')); return; }
+  if (!S.url) return; const w = window.open(S.url + '#print', '_blank'); if (!w) toast('팝업이 막혔습니다. 주소창의 팝업 허용을 눌러 주세요.'); else toast('인쇄 창에서 「PDF로 저장」 · 「배경 그래픽」을 켜 주세요'); };
 $('#newFile').onclick = () => { $('#result').classList.remove('on'); $('#drop').style.display = ''; $('#file').value = ''; step(-1, '파일을 넣으면 시작합니다.'); };
 
 /* ── AI 설계 ── */
@@ -278,6 +281,64 @@ $('#file').onchange = () => takeFile($('#file').files[0]);
 document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) takeFile(f); });
 $('#helpLink').onclick = e => { e.preventDefault(); alert('HS Motion Deck 사용법\n\n1. PPT(.pptx)·엑셀(.xlsx)·CSV 를 끌어다 놓습니다.\n2. 오른쪽 「검수」에서 숫자 대조·화면 넘침·점검 사항을 봅니다.\n3. 「장 목록」에서 제목을 결론형으로 고치거나 장을 뺍니다.\n4. 더 좋은 연출은 「AI 설계」: 프롬프트를 복사해 AI 에 보내고 받은 JSON 을 붙여 넣습니다.\n5. HTML 저장(더블클릭으로 열림) · PDF 저장(인쇄 창에서 PDF로 저장).\n\n발표 조작: → ← 스페이스 PageUp/Down Home End · F 전체 화면 · N 발표자 노트'); };
 if (!('DecompressionStream' in window)) { $('#msg').textContent = '이 브라우저는 너무 오래되었습니다. 최신 Chrome·Edge 로 열어 주세요.'; }
+/* ── AI 연출(내 계정 로그인 · API 키) ── */
+const NATIVE = window.HSMD_NATIVE || null;
+const aiCfg = store.get('ai', { provider: 'claude', via: NATIVE ? 'web' : 'api', keys: {}, models: {} });
+if (!NATIVE && aiCfg.via === 'web') aiCfg.via = 'api';
+function aiSave() { store.set('ai', aiCfg); }
+async function aiRefresh() {
+  $$('#aiProv button').forEach(b => b.classList.toggle('on', b.dataset.v === aiCfg.provider));
+  $$('#aiVia button').forEach(b => b.classList.toggle('on', b.dataset.v === aiCfg.via));
+  $('#aiWeb').hidden = aiCfg.via !== 'web'; $('#aiApi').hidden = aiCfg.via !== 'api';
+  const P = AI_PROVIDERS[aiCfg.provider];
+  $('#aiKey').value = aiCfg.keys[aiCfg.provider] || ''; $('#aiKey').placeholder = `${P.label} API 키 (${P.keyHint})`;
+  $('#aiModel').value = aiCfg.models[aiCfg.provider] || P.model;
+  $('#aiKeyLink').href = P.keyUrl;
+  let ready = false;
+  if (aiCfg.via === 'web') {
+    if (!NATIVE) {
+      $('#aiDot').className = 'dot'; $('#aiState').textContent = '설치형 앱에서만 됩니다'; $('#aiLogin').hidden = true;
+      $('#aiWebNote').innerHTML = '웹 페이지에서는 다른 사이트를 조작할 수 없습니다. 설치형 앱을 쓰거나 「API 키」를 고르세요. 「AI 설계」 탭의 복사·붙여넣기는 어디서나 됩니다.';
+    } else {
+      $('#aiLogin').hidden = false; $('#aiWebNote').textContent = '로그인 창에서 평소처럼 로그인하면 이 PC 에 기억됩니다. 연출할 때 그 창에 앱이 프롬프트를 넣고 답을 읽어 옵니다.';
+      $('#aiState').textContent = '확인 중…';
+      try { const st = await NATIVE.status(aiCfg.provider); ready = !!st.loggedIn; $('#aiDot').className = 'dot ' + (ready ? 'ok' : 'bad'); $('#aiState').textContent = ready ? `${P.label} 로그인됨` : `${P.label} 로그인 필요`; $('#aiLogin').textContent = ready ? '계정 창 열기' : '로그인'; }
+      catch (e) { $('#aiState').textContent = '상태 확인 실패: ' + e.message; }
+    }
+  } else ready = !!aiCfg.keys[aiCfg.provider];
+  $('#aiRun').disabled = !(ready && (S.src || S.ai)) || S.aiBusy;
+  $('#aiRun').dataset.ready = ready ? '1' : '';
+}
+$$('#aiProv button').forEach(b => b.onclick = () => { aiCfg.provider = b.dataset.v; aiSave(); aiRefresh(); });
+$$('#aiVia button').forEach(b => b.onclick = () => { aiCfg.via = b.dataset.v; aiSave(); aiRefresh(); });
+$('#aiKey').addEventListener('change', () => { aiCfg.keys[aiCfg.provider] = $('#aiKey').value.trim(); aiSave(); aiRefresh(); });
+$('#aiModel').addEventListener('change', () => { aiCfg.models[aiCfg.provider] = $('#aiModel').value.trim(); aiSave(); });
+$('#aiLogin').onclick = async () => { if (NATIVE) { await NATIVE.login(aiCfg.provider); aiRefresh(); } };
+if (NATIVE && NATIVE.onStatus) NATIVE.onStatus(() => aiRefresh());
+$('#aiRun').onclick = async () => {
+  if (S.aiBusy) return;
+  if (!S.src) { toast('먼저 원본 파일을 넣어 주세요.'); return; }
+  S.aiBusy = true; $('#aiRun').disabled = true;
+  const cfg = { provider: aiCfg.provider, via: aiCfg.via, key: aiCfg.keys[aiCfg.provider], model: aiCfg.models[aiCfg.provider] || AI_PROVIDERS[aiCfg.provider].model };
+  const msg = t => { $('#aiRunMsg').textContent = t; $('#msg').textContent = t; };
+  try {
+    step(2, '');
+    const r = await runAiDesign(cfg, S.src, $('#prompt').value, $('#protag').value.trim(), (t) => msg(t));
+    $('#aiJson').value = JSON.stringify(r.merged, null, 2);
+    const ours = designDeck(S.src, designOpts());
+    S.ai = normalizeAiDesign(r.merged, S.src, ours);
+    S.ai.issues = (S.ai.issues || []).concat(ours.issues.filter(i => i.type === 'uncertain_read'));
+    S.edits = {};
+    document.querySelector('input[name=mode][value=ai]').checked = true;
+    msg(`AI 연출 ${S.ai.slides.length}장 받음 (질문 ${r.asks}번)`);
+    await make(); selectTab('chk');
+  } catch (e) {
+    console.error(e);
+    msg('AI 연출 실패: ' + e.message + (e.code === 'LOGGED_OUT' ? ' — 「로그인」을 눌러 다시 로그인하세요' : e.code === 'LIMIT' ? ' — 사용량 한도입니다. 잠시 뒤에 하거나 다른 AI 를 고르세요' : ''));
+    toast('AI 연출 실패 — 규칙 연출은 그대로 있습니다');
+  } finally { S.aiBusy = false; aiRefresh(); }
+};
+
 /* ── 새 버전 알림 ── Pages 의 version.json 과 빌드 번호를 견준다.
  *   Pages 에서 연 사람: 새로고침하면 최신판. 내려받은 사본: 최신판 주소로 안내. */
 const onSite = location.href.startsWith(SITE_URL);
@@ -295,8 +356,9 @@ async function checkUpdate() {
     const go = $('#updGo'); if (go) go.onclick = e => { e.preventDefault(); location.reload(); };
   } catch (e) { /* 인터넷이 없으면 조용히 넘어간다 */ }
 }
-checkUpdate(); setInterval(checkUpdate, 30 * 60 * 1000);
+if (!NATIVE) { checkUpdate(); setInterval(checkUpdate, 30 * 60 * 1000); }
 $('#ver').textContent = 'v' + APP_VERSION + (APP_BUILD ? '.' + APP_BUILD : '');
 
 loadSettings();
-window.HSMD_TOOL = { takeFile, S };
+aiRefresh();
+window.HSMD_TOOL = { takeFile, S, aiRefresh };

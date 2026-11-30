@@ -17,6 +17,7 @@ parts = {
     'PROMPT': read('prompt.txt'),
     'EXTRACT_JS': read('extract.js'),
     'DESIGN_JS': read('design.js'),
+    'AI_JS': read('ai.js'),
     'APP_JS': read('app.js'),
     'VERSION': version,
     'BUILD': str(build),
@@ -32,5 +33,16 @@ left = re.findall(r'@[A-Z_]+@', html)
 if left:
     sys.exit(f'오류: 채우지 못한 자리 {left}')
 (ROOT / 'index.html').write_text(html, encoding='utf-8')
+# 설치형 앱(desktop/)에도 같은 화면·버전·주소를 넣는다
+desk = ROOT / 'desktop'
+if desk.exists():
+    (desk / 'web').mkdir(exist_ok=True)
+    (desk / 'web' / 'index.html').write_text(html, encoding='utf-8')
+    (desk / 'site.json').write_text(json.dumps({'site': site}), encoding='utf-8')
+    pj = desk / 'package.json'
+    pkg = json.loads(pj.read_text(encoding='utf-8'))
+    if pkg.get('version') != version:
+        pkg['version'] = version
+        pj.write_text(json.dumps(pkg, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
 (ROOT / 'version.json').write_text(json.dumps({'version': version, 'build': build, 'date': stamp}, ensure_ascii=False), encoding='utf-8')
 print(f'index.html v{version} (build {build}) · {len(html.encode("utf-8")):,} bytes')

@@ -1,0 +1,37 @@
+{
+  "_설명": "AI 사이트 화면 요소. 사이트가 바뀌어 고장 나면 여기만 고쳐 main 에 올리면 됩니다(설치된 앱이 시작할 때 Pages 에서 새 판을 받아 씁니다).",
+  "version": 1,
+  "claude": {
+    "label": "Claude",
+    "home": "https://claude.ai/new",
+    "cookieUrl": "https://claude.ai",
+    "cookies": ["sessionKey"],
+    "composer": ["div[contenteditable='true'].ProseMirror", "div[contenteditable='true'][role='textbox']", "div[contenteditable='true']"],
+    "send": ["button[aria-label='Send message']", "button[aria-label*='Send']", "button[aria-label*='보내기']", "button[aria-label*='전송']"],
+    "stop": ["button[aria-label*='Stop']", "button[aria-label*='중지']", "button[aria-label*='멈추기']"],
+    "loginUrl": ["/login", "/logout"],
+    "limit": "(usage limit|out of (free )?messages|message limit|사용량 한도|메시지 한도|한도에 도달)"
+  },
+  "chatgpt": {
+    "label": "ChatGPT",
+    "home": "https://chatgpt.com/",
+    "cookieUrl": "https://chatgpt.com",
+    "cookies": ["__Secure-next-auth.session-token", "__Secure-next-auth.session-token.0"],
+    "composer": ["#prompt-textarea", "div[contenteditable='true'][id='prompt-textarea']", "div[contenteditable='true']"],
+    "send": ["button[data-testid='send-button']", "#composer-submit-button", "button[aria-label*='Send']", "button[aria-label*='보내기']"],
+    "stop": ["button[data-testid='stop-button']", "button[aria-label*='Stop']", "button[aria-label*='중지']"],
+    "loginUrl": ["/auth/login", "auth.openai.com"],
+    "limit": "(reached (your|the) (usage |message )?limit|You've hit|한도에 도달|사용량 한도)"
+  },
+  "gemini": {
+    "label": "Gemini",
+    "home": "https://gemini.google.com/app",
+    "cookieUrl": "https://gemini.google.com",
+    "cookies": ["__Secure-1PSID", "SID"],
+    "composer": ["rich-textarea .ql-editor", "div.ql-editor[contenteditable='true']", "div[contenteditable='true'][role='textbox']"],
+    "send": ["button.send-button", "button[aria-label*='Send']", "button[aria-label*='보내기']", "button[aria-label*='전송']"],
+    "stop": ["button.stop", "button[aria-label*='Stop']", "button[aria-label*='중지']"],
+    "loginUrl": ["accounts.google.com"],
+    "limit": "(reached your limit|limit for today|한도에 도달|사용량 한도)"
+  }
+}

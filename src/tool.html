@@ -73,6 +73,9 @@ ol.outl .ty{font-size:10px;color:var(--pri);background:var(--soft);border-radius
 ol.outl input[type=text]{padding:5px 7px;font-size:13px}
 ol.outl li.off input[type=text]{opacity:.4;text-decoration:line-through}
 .mut{color:var(--muted);font-size:12px;line-height:1.55}
+.sec h3 small{font-weight:500;margin-left:4px}
+.dot{width:9px;height:9px;border-radius:50%;background:#b7bfcc;flex:0 0 auto}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
+.sec .sp{flex:1}
 .row{display:flex;gap:8px;align-items:center;margin:8px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16213a;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
@@ -84,9 +87,22 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
 <main>
   <aside>
     <div class="sec">
-      <h3>연출 방식</h3>
-      <label class="r"><input type="radio" name="mode" value="rule" checked><span>규칙 연출<small>바로 만듭니다. 원본 제목·숫자를 그대로 씁니다.</small></span></label>
-      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 설계 붙여넣기<small>오른쪽 「AI 설계」 탭에서 프롬프트를 복사해 AI 에게 보내고, 받은 JSON 을 붙여 넣습니다(결론형 제목).</small></span></label>
+      <h3>AI 연출 <small class="mut">결론형 제목·그래프 선택</small></h3>
+      <div class="seg" id="aiProv"><button data-v="claude" class="on">Claude</button><button data-v="chatgpt">ChatGPT</button><button data-v="gemini">Gemini</button></div>
+      <div class="seg" id="aiVia" style="margin-top:8px"><button data-v="web" class="on">내 계정 로그인</button><button data-v="api">API 키</button></div>
+      <div id="aiWeb" style="margin-top:10px">
+        <div class="row" style="margin:0"><span class="dot" id="aiDot"></span><span class="mut" id="aiState">확인 중…</span><span class="sp" style="flex:1"></span><button class="btn sm" id="aiLogin">로그인</button></div>
+        <p class="mut" id="aiWebNote" style="margin:6px 0 0"></p>
+      </div>
+      <div id="aiApi" hidden style="margin-top:10px">
+        <input type="password" id="aiKey" placeholder="API 키" autocomplete="off">
+        <input type="text" id="aiModel" placeholder="모델" style="margin-top:6px">
+        <p class="mut" style="margin:6px 0 0">키는 이 PC 에만 저장되고 해당 AI 회사로만 보냅니다. 쓴 만큼 과금됩니다. <a href="#" id="aiKeyLink" target="_blank" rel="noopener">키 만들기</a></p>
+      </div>
+      <button class="btn pri" id="aiRun" style="width:100%;margin-top:12px" disabled>AI 로 연출하기</button>
+      <div class="mut" id="aiRunMsg" style="margin-top:6px"></div>
+      <label class="r" style="margin-top:10px"><input type="radio" name="mode" value="rule" checked><span>규칙 연출 보기<small>AI 없이 바로 만든 결과</small></span></label>
+      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 연출 보기<small>AI 가 준 설계(붙여넣기 포함)</small></span></label>
     </div>
     <div class="sec">
       <h3>꾸밈</h3>
@@ -168,6 +184,7 @@ const APP_BUILD = +'@BUILD@';
 const SITE_URL = '@SITE_URL@';
 @EXTRACT_JS@
 @DESIGN_JS@
+@AI_JS@
 @APP_JS@
 </script>
 </body></html>

@@ -1,0 +1,65 @@
+{
+  "name": "hs-motion-deck-2",
+  "productName": "HS Motion Deck 2",
+  "version": "1.0.0",
+  "description": "PPT·엑셀 원본을 움직이는 웹 발표자료(단일 HTML·PDF)로 바꾸는 도구 — 내 AI 계정으로 연출",
+  "author": "한서대학교 기획예산처 성과혁신IR센터",
+  "license": "UNLICENSED",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist": "electron-builder --win --publish never",
+    "release": "electron-builder --win --publish always"
+  },
+  "build": {
+    "appId": "kr.hsmotiondeck.app2",
+    "productName": "HS Motion Deck 2",
+    "artifactName": "HSMotionDeck2-Setup-${version}.${ext}",
+    "files": [
+      "main.js",
+      "preload.js",
+      "webai.js",
+      "selectors.json",
+      "site.json",
+      "web/**",
+      "build/icon.png"
+    ],
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "shortcutName": "HS Motion Deck 2"
+    },
+    "publish": [
+      {
+        "provider": "github",
+        "owner": "CorruptedPeach",
+        "repo": "HS-Motion-Desk",
+        "releaseType": "release"
+      }
+    ]
+  },
+  "dependencies": {
+    "electron-updater": "^6.8.11"
+  },
+  "devDependencies": {
+    "electron": "^45.5.0",
+    "electron-builder": "^26.18.0"
+  }
+}

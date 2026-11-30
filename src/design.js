@@ -483,11 +483,15 @@ function auditDesign(design, reg) {
 }
 
 /* ── AI 에게 보낼 원본 개요 ── */
-function outlineText(src) {
+function visibleSlideNos(src) {
+  return src.type === 'pptx' ? src.slides.filter(s => !s.hidden).map(s => s.n) : [];
+}
+function outlineText(src, only) {
   const L = [];
   if (src.type === 'pptx') {
-    const P = prepSlides(src), vis = P.slides.filter(s => !s.hidden);
-    L.push(`파일: ${src.name} (PPT · 보이는 장 ${vis.length} · 숨긴 장 ${P.slides.length - vis.length})`);
+    const P = prepSlides(src), all = P.slides.filter(s => !s.hidden);
+    const vis = only ? all.filter(s => only.includes(s.n)) : all;
+    L.push(`파일: ${src.name} (PPT · 보이는 장 ${all.length} · 숨긴 장 ${P.slides.length - all.length})` + (only ? ` — 이번에 보내는 장: 슬라이드 ${vis.map(s => s.n).join(', ')}` : ''));
     const th = src.theme || {};
     L.push(`원본 테마 색: ${['dk2', 'accent1', 'accent2', 'accent3', 'accent4'].filter(k => th[k]).map(k => `${k} ${th[k]}`).join(', ') || '없음'}`);
     if (P.logo) L.push(`원본 로고: 장마다 되풀이되는 그림(이미 앱이 표지·머리띠에 넣으므로 image 요소로 쓰지 않는다)`);

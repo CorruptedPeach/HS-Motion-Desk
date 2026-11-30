@@ -1,0 +1,42 @@
+# 설치 파일 배포 — `v1.2.3` 꼴 태그를 올리면 윈도우 설치 파일을 만들어 GitHub Releases 에 올린다.
+# 설치된 앱은 켤 때 Releases 를 확인해 새 버전을 받아 두었다가, 앱을 끌 때 적용한다(electron-updater).
+name: 설치 파일 배포
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: 태그와 VERSION 이 같은지 확인
+        if: startsWith(github.ref, 'refs/tags/v')
+        shell: bash
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          ver="$(cat VERSION | tr -d '[:space:]')"
+          if [ "$tag" != "$ver" ]; then echo "태그 v$tag 와 VERSION $ver 가 다릅니다. VERSION 을 고친 뒤 다시 태그를 올리세요."; exit 1; fi
+      - name: 화면 조립
+        run: python build.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+      - name: 패키지 설치
+        working-directory: desktop
+        run: npm ci
+      - name: 설치 파일 만들어 Releases 에 올리기
+        working-directory: desktop
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: npx electron-builder --win --publish always
