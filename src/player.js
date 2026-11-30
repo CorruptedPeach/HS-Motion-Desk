@@ -8,8 +8,9 @@
   var deck = D.deck || {}, SL = D.slides || [], MEDIA = D.media || {};
   var EASE = 'cubic-bezier(.33,1,.68,1)';
   var REDUCE = !!(window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches);
-  var PRINT = /print|pdf/.test(location.hash) || !!window.__PRINT__;
-  var AUTOPRINT = PRINT && !/pdf/.test(location.hash);
+  var HM = String(window.HSMD_MODE || '');
+  var PRINT = /print|pdf/.test(location.hash) || /print|pdf/.test(HM) || !!window.__PRINT__;
+  var AUTOPRINT = PRINT && !/pdf/.test(location.hash) && HM !== 'pdf';
   var BUDGET = 2500;
   var protag = String(deck.protagonist || '').trim();
   var stage = document.getElementById('stage');
@@ -19,6 +20,7 @@
   var pal = deck.palette || {}, rs = document.documentElement.style;
   ['primary', 'secondary', 'alert', 'prev', 'up', 'down'].forEach(function (k) { if (pal[k]) rs.setProperty('--' + k, pal[k]); });
   if (deck.theme === 'dark') document.body.classList.add('dark');
+  if (/^c-[a-z]+$/.test(deck.concept || '')) document.body.classList.add(deck.concept);
   var SERIES = [pal.primary || '#1c4f9c', pal.secondary || '#2f8f83', pal.alert || '#d98a00', '#6d8fc9', '#7bb7a4', '#c9a227', '#8a94a6', '#d0675a'];
   var catColors = pal.category_colors || {};
 

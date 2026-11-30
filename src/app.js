@@ -80,16 +80,20 @@ function designOpts() {
     colors: Object.assign($('#srcColors').checked ? {} : { primary: $('#cPri').value, secondary: $('#cSec').value }, { alert: $('#cAl').value, up: $('#cUp').value, down: $('#cDn').value })
   };
 }
+/* 데이터는 규칙 연출 또는 AI 연출(설계). AI 디자인은 그 데이터에 새 디자인을 입힌 것 */
+const useAiData = () => (opt.mode() === 'ai' || opt.mode() === 'aihtml') && !!S.ai;
 function currentDesign() {
   let d;
-  if (opt.mode() === 'ai' && S.ai) d = S.ai;
+  if (useAiData()) d = S.ai;
   else { if (!S.src) return S.ai; S.rule = designDeck(S.src, designOpts()); d = S.rule; }
   const out = JSON.parse(JSON.stringify(d));
-  out.deck.theme = opt.theme();
+  const cc = conceptOf(store.get('concept', 'report'));
+  out.deck.concept = cc.cls || 'c-report';
+  out.deck.theme = cc.id === 'dark' ? 'dark' : opt.theme();
   out.deck.protagonist = $('#protag').value.trim() || out.deck.protagonist || null;
   if (!$('#srcColors').checked) Object.assign(out.deck.palette, { primary: $('#cPri').value, secondary: $('#cSec').value });
   Object.assign(out.deck.palette, { alert: $('#cAl').value, up: $('#cUp').value, down: $('#cDn').value });
-  const mode = opt.mode() === 'ai' && S.ai ? 'ai' : 'rule';
+  const mode = useAiData() ? 'ai' : 'rule';
   const seen = {};
   out.slides.forEach(s => { const k = mode + ':' + (s.source || []).join() + '|' + (s.tag || '') + '|' + (seen[(s.source || []).join()] = (seen[(s.source || []).join()] || 0) + 1); s._key = k; const e = S.edits[k]; if (e) { if (e.title != null) s.title = e.title; if (e.off) s._off = true; } });
   out._all = out.slides;
@@ -107,12 +111,13 @@ async function make() {
     if (S.src && $('#srcColors').checked) { $('#cPri').value = d.deck.palette.primary; $('#cSec').value = d.deck.palette.secondary; }
     step(3, `${d.slides.length}장을 조립하고 있습니다`); await tick();
     const media = await collectMedia(d);
-    const html = buildHtml(d, media);
-    S.html = html; S.design = d;
-    if (S.url) URL.revokeObjectURL(S.url);
-    S.url = URL.createObjectURL(new Blob([html], { type: 'text/html' }));
+    const engine = opt.mode() === 'aihtml' && S.engine;
+    if (opt.mode() === 'aihtml' && !S.engine) toast('아직 AI 디자인이 없습니다 — 「② AI 로 디자인 새로 만들기」를 눌러 주세요. 지금은 기본 디자인입니다.');
+    const html = engine ? buildEngineHtml(S.engine, d, media) : buildHtml(d, media);
+    S.html = html; S.design = d; S.isEngine = !!engine;
     S.frame = null;
-    $('#pv').src = S.url;
+    /* 미리보기는 격리(sandbox)된 틀에서 — AI 가 만든 코드도 이 도구의 저장값(API 키 등)에 손대지 못한다 */
+    $('#pv').srcdoc = html;
     $('#drop').style.display = 'none'; $('#result').classList.add('on');
     step(4, '만든 발표자료를 열어 확인하고 있습니다');
     renderOutline(d);
@@ -127,7 +132,7 @@ async function make() {
   }
 }
 addEventListener('message', ev => {
-  const m = ev.data; if (!m || m.hsmd !== 'ready' || !S.design) return;
+  const m = ev.data; if (!m || m.hsmd !== 'ready' || !S.design || ev.source !== $('#pv').contentWindow) return;
   S.frame = m;
   const extra = [];
   extra.push(m.overflow && m.overflow.length ? { lv: 'warn', t: `화면 넘침 ${m.overflow.length}장`, d: `글자를 줄여도 넘치는 장: ${m.overflow.join(', ')} — 장 목록에서 나누거나 글을 줄이세요` } : { lv: 'ok', t: '화면 넘침 없음', d: '모든 장이 한 화면(1600×900)에 들어갑니다' });
@@ -172,10 +177,40 @@ function buildHtml(d, media) {
   const data = { deck: d.deck, slides: d.slides.map(s => { const o = Object.assign({}, s); delete o._key; delete o._off; return o; }), media };
   const json = JSON.stringify(data).replace(/</g, '\\u003c').split(String.fromCharCode(0x2028)).join('\\u2028').split(String.fromCharCode(0x2029)).join('\\u2029');
   const iss = (d.issues || []).map(i => `- [${i.slide ? '장 ' + i.slide : '전체'}] ${i.type}: ${i.detail}${i.fixed ? ' (고침)' : ''}`).join('\n').replace(/--/g, '—').replace(/>/g, '›');
-  const font = $('#webfont').checked ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700&display=swap" rel="stylesheet">' : '';
+  const extraFont = d.deck.concept === 'c-editorial' ? '&family=Noto+Serif+KR:wght@500;700;900' : '';
+  const font = $('#webfont').checked ? '<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin><link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+KR:wght@400;500;600;700' + extraFont + '&display=swap" rel="stylesheet">' : '';
   return '<!DOCTYPE html>\n<!--\n HS Motion Deck ' + APP_VERSION + ' · issues\n' + (iss || '- 없음') + '\n-->\n<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="generator" content="HS Motion Deck ' + APP_VERSION + '"><title>' + escH(d.deck.title || '발표자료') + '</title>' + font + '<style>' + TPL.css + '</style></head><body>' +
     '<div id="stage"></div><script id="deck-data" type="application/json">' + json + '<\/script><script>' + TPL.js + '<\/script></body></html>';
+}
+
+/* AI 가 만든 디자인 엔진에 데이터·그림을 넣는다 */
+const jsonForScript = o => JSON.stringify(o).replace(/</g, '\\u003c').split(String.fromCharCode(0x2028)).join('\\u2028').split(String.fromCharCode(0x2029)).join('\\u2029');
+function buildEngineHtml(engine, d, media) {
+  const data = { deck: d.deck, slides: d.slides.map(s => { const o = Object.assign({}, s); for (const k in o) if (k[0] === '_') delete o[k]; return o; }) };
+  const put = (html, id, obj) => {
+    const re = new RegExp('(<script[^>]*id=["\']' + id + '["\'][^>]*>)[\\s\\S]*?(<\\/script>)', 'i');
+    const body = jsonForScript(obj);
+    return re.test(html) ? html.replace(re, (m, a, b) => a + body + b) : html.replace(/<head[^>]*>/i, m => m + '<script id="' + id + '" type="application/json">' + body + '<\/script>');
+  };
+  let h = put(put(engine, 'hsmd-data', data), 'hsmd-media', media);
+  const iss = (d.issues || []).map(i => `- [${i.slide ? '장 ' + i.slide : '전체'}] ${i.type}: ${i.detail}`).join('\n').replace(/--/g, '—').replace(/>/g, '›');
+  h = h.replace(/^\s*<!DOCTYPE html>/i, '<!DOCTYPE html>\n<!--\n HS Motion Deck ' + APP_VERSION + ' · AI 디자인 · issues\n' + (iss || '- 없음') + '\n-->');
+  return h;
+}
+function withMode(html, mode) {
+  const tag = '<script>window.HSMD_MODE=' + JSON.stringify(mode) + '<\/script>';
+  return /<head[^>]*>/i.test(html) ? html.replace(/<head[^>]*>/i, m => m + tag) : tag + html;
+}
+/* 웹에서 발표·인쇄: 격리된 틀 안에서 연다 */
+function openSandboxed(html, mode) {
+  const w = window.open('', '_blank');
+  if (!w) { toast('팝업이 막혔습니다. 주소창의 팝업 허용을 눌러 주세요.'); return; }
+  w.document.write('<!DOCTYPE html><meta charset="utf-8"><title>' + escH((S.design && S.design.deck.title) || '발표') + '</title><style>html,body{margin:0;height:100%;background:#0b0f1a;overflow:hidden}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="allow-scripts allow-modals" allow="fullscreen"></iframe>');
+  w.document.close();
+  const f = w.document.querySelector('iframe');
+  f.srcdoc = mode ? withMode(html, mode) : html;
+  f.onload = () => { try { f.focus(); } catch (e) {} };
 }
 
 /* ── 검수 ── */
@@ -196,6 +231,7 @@ function baseChecks(d, html) {
   } else C.push({ lv: 'info', t: '원본 없이 JSON 만으로 만들었습니다', d: '숫자 대조를 하지 못했습니다' });
   const ext = (html.match(/(?:src|href)\s*=\s*["']?(https?:[^"'\s>]+)/gi) || []).filter(u => !/fonts\.(googleapis|gstatic)\.com/.test(u));
   C.push(ext.length ? { lv: 'bad', t: `바깥 연결 ${ext.length}개`, d: ext.slice(0, 3).join(' ') } : { lv: 'ok', t: '바깥 연결 없음', d: $('#webfont').checked ? 'Google Fonts 만 불러옵니다(없어도 맑은 고딕으로 열림)' : '완전히 오프라인으로 열립니다' });
+  if (S.isEngine) C.push({ lv: 'info', t: 'AI 가 새로 만든 디자인', d: '글·숫자는 위에서 검수한 데이터 그대로이고, 화면 모양만 AI 가 그렸습니다. 장 수·넘침은 아래 미리보기 응답으로 확인합니다' });
   const mb = new Blob([html]).size / 1048576;
   C.push({ lv: mb > 30 ? 'warn' : 'ok', t: `용량 ${mb.toFixed(1)}MB`, d: mb > 30 ? '그림이 많아 큽니다' : '한 파일로 주고받기 알맞습니다' });
   for (const i of d.issues || []) C.push({ lv: i.fixed ? 'info' : 'warn', t: `점검: ${i.type}`, d: `${i.slide ? '장 ' + i.slide + ' · ' : ''}${i.detail}` });
@@ -221,10 +257,12 @@ $('#outline').addEventListener('input', e => {
 function download(name, blob) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 $('#saveHtml').onclick = () => { if (!S.html) return; download(`${S.base || '발표자료'}_동적발표.html`, new Blob([S.html], { type: 'text/html' })); toast('HTML 을 내려받았습니다 — 더블클릭하면 열립니다'); };
 $('#saveJson').onclick = () => { if (!S.design) return; const d = { deck: S.design.deck, slides: S.design.slides.map(s => { const o = Object.assign({}, s); delete o._key; return o; }), issues: S.design.issues || [] }; download(`${S.base || '발표자료'}_설계.json`, new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' })); };
-$('#present').onclick = () => { if (window.HSMD_NATIVE) return window.HSMD_NATIVE.present(S.html); if (S.url) window.open(S.url, '_blank'); };
+$('#present').onclick = () => { if (!S.html) return; if (window.HSMD_NATIVE) return window.HSMD_NATIVE.present(S.html); openSandboxed(S.html); };
 $('#savePdf').onclick = async () => {
-  if (window.HSMD_NATIVE && S.html) { toast('PDF 를 만들고 있습니다…'); const r = await window.HSMD_NATIVE.savePdf(S.html, `${S.base || '발표자료'}_동적발표.pdf`, S.design.slides.length); if (r && r.ok) toast(`PDF 저장: ${r.pages || ''}쪽`); else if (r && !r.canceled) toast('PDF 실패: ' + (r.error || '')); return; }
-  if (!S.url) return; const w = window.open(S.url + '#print', '_blank'); if (!w) toast('팝업이 막혔습니다. 주소창의 팝업 허용을 눌러 주세요.'); else toast('인쇄 창에서 「PDF로 저장」 · 「배경 그래픽」을 켜 주세요'); };
+  if (!S.html) return;
+  if (window.HSMD_NATIVE) { toast('PDF 를 만들고 있습니다…'); const r = await window.HSMD_NATIVE.savePdf(withMode(S.html, 'pdf'), `${S.base || '발표자료'}_동적발표.pdf`, S.design.slides.length); if (r && r.ok) toast(`PDF 저장: ${r.pages || ''}쪽`); else if (r && !r.canceled) toast('PDF 실패: ' + (r.error || '')); return; }
+  openSandboxed(S.html, 'print'); toast('인쇄 창에서 「PDF로 저장」 · 「배경 그래픽」을 켜 주세요');
+};
 $('#newFile').onclick = () => { $('#result').classList.remove('on'); $('#drop').style.display = ''; $('#file').value = ''; step(-1, '파일을 넣으면 시작합니다.'); };
 
 /* ── AI 설계 ── */
@@ -306,7 +344,8 @@ async function aiRefresh() {
       catch (e) { $('#aiState').textContent = '상태 확인 실패: ' + e.message; }
     }
   } else ready = !!aiCfg.keys[aiCfg.provider];
-  $('#aiRun').disabled = !(ready && (S.src || S.ai)) || S.aiBusy;
+  $('#aiRun').disabled = !(ready && S.src) || S.aiBusy;
+  $('#aiDesign').disabled = !(ready && S.design) || S.aiBusy;
   $('#aiRun').dataset.ready = ready ? '1' : '';
 }
 $$('#aiProv button').forEach(b => b.onclick = () => { aiCfg.provider = b.dataset.v; aiSave(); aiRefresh(); });
@@ -336,6 +375,44 @@ $('#aiRun').onclick = async () => {
     console.error(e);
     msg('AI 연출 실패: ' + e.message + (e.code === 'LOGGED_OUT' ? ' — 「로그인」을 눌러 다시 로그인하세요' : e.code === 'LIMIT' ? ' — 사용량 한도입니다. 잠시 뒤에 하거나 다른 AI 를 고르세요' : ''));
     toast('AI 연출 실패 — 규칙 연출은 그대로 있습니다');
+  } finally { S.aiBusy = false; aiRefresh(); }
+};
+
+/* ── 디자인 컨셉 고르기 ── */
+const CONCEPT_SWATCH = { report: 'linear-gradient(90deg,#1c4f9c 0 40%,#fff 40%)', editorial: 'linear-gradient(90deg,#f6f1e7 0 70%,#a23b2a 70%)', swiss: 'linear-gradient(90deg,#111 0 30%,#fff 30% 80%,#e63312 80%)', dark: 'linear-gradient(90deg,#0f1830 0 75%,#3fbf8a 75%)', data: 'linear-gradient(90deg,#c9ced8 0 60%,#1c4f9c 60%)', warm: 'linear-gradient(90deg,#fbf6ec 0 50%,#7bbf8e 50% 75%,#8cc3e8 75%)', free: 'repeating-linear-gradient(45deg,#eef3fb 0 6px,#dfe7f5 6px 12px)' };
+function renderConcepts() {
+  const cur = store.get('concept', 'report');
+  $('#concepts').innerHTML = DESIGN_CONCEPTS.map(c => `<button data-v="${c.id}" class="${c.id === cur ? 'on' : ''}" title="${escH(c.brief || c.tip)}"><i style="background:${CONCEPT_SWATCH[c.id]}"></i><b>${escH(c.name)}</b><span>${escH(c.tip)}</span></button>`).join('');
+}
+$('#concepts').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  store.set('concept', b.dataset.v); renderConcepts();
+  if (S.src || S.ai) { if (opt.mode() === 'aihtml') toast('AI 디자인은 「② AI 로 디자인 새로 만들기」를 다시 눌러야 이 컨셉으로 바뀝니다'); make(); }
+});
+renderConcepts();
+$('#aiReq').value = store.get('aiReq', '');
+$('#aiReq').addEventListener('change', () => store.set('aiReq', $('#aiReq').value));
+$('#aiDesign').onclick = async () => {
+  if (S.aiBusy || !S.design) return;
+  S.aiBusy = true; aiRefresh();
+  const cfg = { provider: aiCfg.provider, via: aiCfg.via, key: aiCfg.keys[aiCfg.provider], model: aiCfg.models[aiCfg.provider] || AI_PROVIDERS[aiCfg.provider].model };
+  const msg = t => { $('#aiRunMsg').textContent = t; $('#msg').textContent = t; };
+  try {
+    step(3, '');
+    /* 디자인에 넘길 데이터: AI 연출이 있으면 그것, 없으면 규칙 연출 */
+    if (opt.mode() === 'aihtml') document.querySelector('input[name=mode][value=' + (S.ai ? 'ai' : 'rule') + ']').checked = true;
+    const d = currentDesign();
+    const cc = conceptOf(store.get('concept', 'report'));
+    const req = [cc.brief ? `컨셉 「${cc.name}」 — ${cc.brief}` : '', $('#aiReq').value.trim() ? '덧붙임: ' + $('#aiReq').value.trim() : ''].filter(Boolean).join('\n');
+    S.engine = await runAiEngine(cfg, d, $('#prompt').value, req, t => msg(t));
+    S.engines = (S.engines || []).concat([S.engine]).slice(-5);
+    document.querySelector('input[name=mode][value=aihtml]').checked = true;
+    msg(`새 디자인을 받았습니다 (${Math.round(S.engine.length / 1024)}KB) — 마음에 안 들면 한 번 더 누르면 다른 디자인이 나옵니다`);
+    await make(); selectTab('chk');
+  } catch (e) {
+    console.error(e);
+    msg('AI 디자인 실패: ' + e.message + (e.code === 'LOGGED_OUT' ? ' — 「로그인」을 눌러 다시 로그인하세요' : e.code === 'LIMIT' ? ' — 사용량 한도입니다' : ''));
+    toast('AI 디자인 실패 — 지금 디자인은 그대로 있습니다');
   } finally { S.aiBusy = false; aiRefresh(); }
 };
 

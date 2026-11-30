@@ -118,8 +118,8 @@ async function ask(id, prompt, opts = {}) {
     const i = txt.lastIndexOf('###BEGIN###'), j = txt.lastIndexOf('###END###');
     if (j > i && i >= 0) {
       const body = txt.slice(i + 11, j);
-      const obj = looseJson(body);
-      if (obj && Array.isArray(obj.slides)) {
+      const good = opts.expect === 'html' ? /<\/html>/i.test(body) && /hsmd-data/.test(body) : (o => o && Array.isArray(o.slides))(looseJson(body));
+      if (good) {
         if (body === last) same++; else { same = 0; last = body; }
         if (!gen && same >= 1) return { ok: true, text: '###BEGIN###\n' + body + '\n###END###' };
         continue;

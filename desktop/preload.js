@@ -5,7 +5,7 @@ const call = (ch, ...a) => ipcRenderer.invoke(ch, ...a);
 contextBridge.exposeInMainWorld('HSMD_NATIVE', {
   status: id => call('ai:status', id),
   login: id => call('ai:login', id),
-  ask: (id, text) => call('ai:ask', id, text),
+  ask: (id, text, o) => call('ai:ask', id, text, o || {}),
   present: html => call('deck:present', html),
   savePdf: (html, name, n) => call('deck:pdf', html, name, n),
   version: () => call('app:version'),

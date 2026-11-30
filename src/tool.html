@@ -76,6 +76,11 @@ ol.outl li.off input[type=text]{opacity:.4;text-decoration:line-through}
 .sec h3 small{font-weight:500;margin-left:4px}
 .dot{width:9px;height:9px;border-radius:50%;background:#b7bfcc;flex:0 0 auto}.dot.ok{background:var(--ok)}.dot.bad{background:var(--bad)}
 .sec .sp{flex:1}
+.concepts{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.concepts button{border:1px solid var(--line);background:#fff;border-radius:9px;padding:7px 8px;text-align:left;cursor:pointer;font:inherit;color:var(--fg);line-height:1.3}
+.concepts button b{display:block;font-size:12.5px}.concepts button span{font-size:11px;color:var(--muted)}
+.concepts button i{display:block;height:18px;border-radius:4px;margin-bottom:5px}
+.concepts button.on{border-color:var(--pri);box-shadow:0 0 0 2px var(--soft)}
 .row{display:flex;gap:8px;align-items:center;margin:8px 0}
 #toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16213a;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
 #toast.on{opacity:1}
@@ -99,13 +104,18 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
         <input type="text" id="aiModel" placeholder="모델" style="margin-top:6px">
         <p class="mut" style="margin:6px 0 0">키는 이 PC 에만 저장되고 해당 AI 회사로만 보냅니다. 쓴 만큼 과금됩니다. <a href="#" id="aiKeyLink" target="_blank" rel="noopener">키 만들기</a></p>
       </div>
-      <button class="btn pri" id="aiRun" style="width:100%;margin-top:12px" disabled>AI 로 연출하기</button>
+      <button class="btn pri" id="aiRun" style="width:100%;margin-top:12px" disabled>① AI 로 연출하기 <small style="font-weight:400">(결론형 제목·유형)</small></button>
+      <textarea id="aiReq" rows="2" placeholder="디자인 덧붙임(선택) — 아래 「디자인 컨셉」에 더해 원하는 것. 예: 학교 남색·초록 유지 / 사진 크게 / 숫자는 더 크게" style="margin-top:10px;font-family:inherit;font-size:13px"></textarea>
+      <button class="btn pri" id="aiDesign" style="width:100%;margin-top:6px;background:#2f8f83;border-color:#2f8f83" disabled>② AI 로 디자인 새로 만들기</button>
       <div class="mut" id="aiRunMsg" style="margin-top:6px"></div>
       <label class="r" style="margin-top:10px"><input type="radio" name="mode" value="rule" checked><span>규칙 연출 보기<small>AI 없이 바로 만든 결과</small></span></label>
-      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 연출 보기<small>AI 가 준 설계(붙여넣기 포함)</small></span></label>
+      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 연출 보기<small>AI 가 준 설계(붙여넣기 포함) · 기본 디자인</small></span></label>
+      <label class="r"><input type="radio" name="mode" value="aihtml"><span>AI 디자인 보기<small>AI 가 새로 만든 디자인 + 위 설계</small></span></label>
     </div>
     <div class="sec">
-      <h3>꾸밈</h3>
+      <h3>디자인 컨셉 <small class="mut">기본 디자인과 AI 새 디자인에 함께 쓰입니다</small></h3>
+      <div class="concepts" id="concepts"></div>
+      <h3 style="margin-top:14px">꾸밈</h3>
       <div class="seg" id="theme"><button data-v="light" class="on">밝게</button><button data-v="dark">어둡게</button></div>
       <label class="r" style="margin-top:12px"><input type="checkbox" id="srcColors" checked><span>원본 테마 색 쓰기<small>끄면 아래 색을 씁니다</small></span></label>
       <div class="colors">
@@ -149,7 +159,7 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
         <button class="btn" id="saveJson">설계 JSON</button>
         <button class="btn" id="newFile">새 파일</button>
       </div>
-      <div class="pvwrap"><div class="pv"><iframe id="pv" title="미리보기"></iframe></div></div>
+      <div class="pvwrap"><div class="pv"><iframe id="pv" title="미리보기" sandbox="allow-scripts" allow="fullscreen"></iframe></div></div>
       <div class="hint">미리보기 — 화면을 누르거나 → ← 로 넘깁니다 · F 전체 화면 · N 발표자 노트</div>
     </div>
   </section>

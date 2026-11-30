@@ -99,8 +99,8 @@ function initUpdate() {
 /* ── AI ── */
 ipcMain.handle('ai:status', (_e, id) => webai.status(id));
 ipcMain.handle('ai:login', (_e, id) => webai.login(id));
-ipcMain.handle('ai:ask', async (_e, id, text) => {
-  try { const r = await webai.ask(id, String(text || '')); log(`ask ${id} ${r.ok ? 'ok ' + r.text.length : r.code + ' ' + r.error}`); if (win) win.focus(); return r; }
+ipcMain.handle('ai:ask', async (_e, id, text, o) => {
+  try { const r = await webai.ask(id, String(text || ''), { expect: o && o.expect === 'html' ? 'html' : 'json', timeoutMs: o && o.expect === 'html' ? 15 * 60 * 1000 : undefined }); log(`ask ${id} ${r.ok ? 'ok ' + r.text.length : r.code + ' ' + r.error}`); if (win) win.focus(); return r; }
   catch (e) { log('ask ERR ' + e.stack); return { ok: false, code: 'ERROR', error: e.message }; }
 });
 ipcMain.handle('app:version', () => app.getVersion());

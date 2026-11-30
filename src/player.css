@@ -148,6 +148,50 @@ table.tb{width:100%;border-collapse:collapse;font-size:calc(var(--tfs,20px)*var(
 .fr .bx{position:absolute;overflow:hidden;display:flex;flex-direction:column;line-height:1.2;padding:.2cqw .4cqw}
 .fr .bx img{width:100%;height:100%;object-fit:contain}
 .para+.para{margin-top:.6em}
+/* ── 디자인 컨셉(기본 디자인용) ── */
+/* 매거진 에디토리얼 */
+.c-editorial{--bg:#f7f2e8;--fg:#1d1a16;--muted:#6b6358;--line:#ddd3c2;--card:#efe7d8}
+.c-editorial .hd h2,.c-editorial .cover h1,.c-editorial .sec h1,.c-editorial .kpi .kv,.c-editorial .ba .bv,.c-editorial .ag li b{font-family:"Noto Serif KR",Georgia,"Batang",serif;letter-spacing:-.02em}
+.c-editorial .hd h2{font-size:calc(46px*var(--fs));border-bottom:1px solid var(--fg);padding-bottom:18px}
+.c-editorial .cover h1{font-size:78px;font-weight:700}
+.c-editorial .lab{letter-spacing:.22em;font-size:13px}
+.c-editorial .kpi{background:none;border-top:2px solid var(--fg);border-radius:0;padding-left:0}
+.c-editorial .kpi .kv{color:var(--fg)}
+.c-editorial .cd{background:none;border-top:2px solid var(--fg);border-radius:0}.c-editorial .cd .band{display:none}.c-editorial .cd .cin{padding-left:0}
+.c-editorial .sec .sno{font-family:"Noto Serif KR",Georgia,serif;font-weight:900;font-size:230px}
+.c-editorial .deco.d1{width:3px}.c-editorial .deco.d2{border-radius:0;border-width:2px;opacity:.55}
+.c-editorial .ims img,.c-editorial .co{border-radius:0}
+/* 스위스 미니멀 */
+.c-swiss{--bg:#fff;--fg:#0d0d0d;--muted:#555;--line:#d0d0d0;--card:#f2f2f2;--soft:#bdbdbd}
+.c-swiss .hd{border-top:14px solid var(--fg);padding-top:22px}
+.c-swiss .hd h2{font-size:calc(48px*var(--fs));font-weight:800;letter-spacing:-.03em}
+.c-swiss .cover h1{font-size:90px;font-weight:800;letter-spacing:-.04em}
+.c-swiss .kpi,.c-swiss .cd,.c-swiss .pr .st,.c-swiss .co,.c-swiss .ic,.c-swiss .bar,.c-swiss .vb .col,.c-swiss .badge,.c-swiss .sb,.c-swiss .ims img{border-radius:0!important}
+.c-swiss .kpi{background:none;border-top:6px solid var(--fg);padding-left:0}
+.c-swiss .kpi .kv{color:var(--fg);font-weight:800}
+.c-swiss .vb .col{background:var(--fg);opacity:.85}.c-swiss .vb .col.hi{background:var(--primary);opacity:1}
+.c-swiss .tb th{border-bottom-width:4px}
+.c-swiss .sec .sno{font-size:260px;font-weight:800;color:var(--fg)}.c-swiss .sec .sbar{background:var(--primary);height:14px;width:220px}
+.c-swiss .deco.d2{border:none;border-radius:0;background:var(--primary);opacity:1;width:160px;height:160px}.c-swiss .deco.d3{background:var(--fg);opacity:1}.c-swiss .deco.d1{background:var(--fg)}
+/* 다크 프리미엄 */
+.c-dark{--primary:#5ab0ff;--secondary:#e0b354;--soft:#3a4a6e}
+.c-dark .kpi .kv,.c-dark .ba .new .bv,.c-dark .sec .sno,.c-dark .vb .col.hi .v{text-shadow:0 0 30px rgba(90,176,255,.55)}
+.c-dark .kpi{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border-top-color:var(--secondary)}
+.c-dark .cover h1{font-weight:600;letter-spacing:-.01em}
+/* 데이터 스토리 */
+.c-data{--card:#f4f5f7}
+.c-data .kpi{background:none;border-top:none;border-left:6px solid var(--primary);border-radius:0}
+.c-data .kpi .kv{font-size:calc(92px*var(--fs))}.c-data .kpis.one .kv{font-size:calc(170px*var(--fs))}
+.c-data .vb .col{background:#b8bfcc;opacity:1}.c-data .vb .col.hi{background:var(--primary)}
+.c-data .bar.dim{background:#c9ced8}
+.c-data .hd h2{font-size:calc(40px*var(--fs))}
+/* 따뜻한 캠퍼스 */
+.c-warm{--bg:#fbf6ec;--card:#ffffff;--line:#eadfcb;--muted:#6f675b}
+.c-warm .kpi,.c-warm .cd,.c-warm .pr .st,.c-warm .co{border-radius:28px;box-shadow:0 6px 22px rgba(120,90,40,.09)}
+.c-warm .kpi{border-top:none}
+.c-warm .cd .band{height:0}.c-warm .cd{border-top:8px solid var(--secondary)}
+.c-warm .ims img{border-radius:28px}.c-warm .deco.d3{border-radius:50%}
+.c-warm .lab span:first-child{background:var(--primary);color:#fff;padding:3px 12px;border-radius:99px}
 /* 진행·조작 */
 #prog{position:absolute;top:0;left:0;height:5px;background:var(--primary);transition:width .4s var(--ease);z-index:5}
 #nav{position:absolute;left:72px;bottom:20px;display:flex;align-items:center;gap:12px;z-index:5;font-size:15px;color:var(--muted);font-variant-numeric:tabular-nums}

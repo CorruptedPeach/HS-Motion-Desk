@@ -11,7 +11,25 @@ const AI_PROVIDERS = {
   chatgpt: { label: 'ChatGPT', model: 'gpt-5', keyHint: 'sk-…', keyUrl: 'https://platform.openai.com/api-keys' },
   gemini: { label: 'Gemini', model: 'gemini-2.5-pro', keyHint: 'AIza…', keyUrl: 'https://aistudio.google.com/apikey' }
 };
-const AI_SYSTEM = '너는 사용자가 준 작업 지침을 그대로 따르는 발표자료 연출 설계자다. 출력은 ###BEGIN### 줄과 ###END### 줄 사이의 JSON 하나뿐이다.';
+const AI_SYSTEM = '너는 사용자가 준 작업 지침을 그대로 따르는 발표자료 연출 설계자이자 디자이너다. 출력은 ###BEGIN### 줄과 ###END### 줄 사이에 요청한 것(JSON 또는 HTML 파일) 하나뿐이다.';
+
+/* ── 디자인 컨셉 ── AI 새 디자인에는 brief 로, 기본 디자인에는 cls(플레이어 스타일)로 쓴다 */
+const DESIGN_CONCEPTS = [
+  { id: 'report', name: '단정한 보고서', cls: 'c-report', tip: '남색·흰 바탕, 표·그래프 중심',
+    brief: '공공기관 성과 보고서. 흰 바탕에 남색 주조색, 넉넉한 여백과 정돈된 12단 그리드. 제목은 굵은 고딕, 본문은 읽기 쉬운 크기. 장식은 얇은 선과 작은 번호 정도로 절제하고, 그래프와 표가 주인공이 되게 한다.' },
+  { id: 'editorial', name: '매거진 에디토리얼', cls: 'c-editorial', tip: '큰 세리프 제목, 비대칭 배치',
+    brief: '잡지 에디토리얼. 제목은 큰 명조(Noto Serif KR 등 세리프)와 본문 고딕의 대비, 비대칭 배치와 과감한 여백, 큰 장 번호와 얇은 가는 선, 사진은 크게 잘라 쓴다. 따뜻한 미색 바탕과 진한 먹색 글자, 포인트 색 하나.' },
+  { id: 'swiss', name: '스위스 미니멀', cls: 'c-swiss', tip: '굵은 고딕·흑백·강한 그리드',
+    brief: '스위스 국제주의 타이포그래피. 흰 바탕·검정 글자와 포인트 색 한 가지, 아주 굵은 고딕 제목과 큰 숫자, 엄격한 그리드와 직각(둥근 모서리 없음), 굵은 가로 막대 선으로 구획한다. 장식은 기하 도형만.' },
+  { id: 'dark', name: '다크 프리미엄', cls: 'c-dark', tip: '어두운 바탕, 빛나는 숫자',
+    brief: '다크 프리미엄 키노트. 짙은 남흑색 바탕에 밝은 글자, 청록·금색 같은 포인트 색 1~2개, 핵심 숫자는 크게 빛나듯(은은한 글로우), 그래프는 가는 선과 그라데이션 없는 단색 막대. 장 전환은 부드러운 페이드와 미끄러짐.' },
+  { id: 'data', name: '데이터 스토리', cls: 'c-data', tip: '숫자가 주인공, 큰 차트와 주석',
+    brief: '데이터 저널리즘. 장마다 가장 중요한 숫자 하나를 화면을 가득 채울 만큼 크게, 그래프는 넓게 그리고 핵심 지점에 짧은 주석 말풍선을 단다(주석은 원문 글만). 회색 기본에 강조색 하나로 주인공 항목만 칠한다.' },
+  { id: 'warm', name: '따뜻한 캠퍼스', cls: 'c-warm', tip: '부드러운 색, 둥근 카드',
+    brief: '따뜻하고 친근한 대학 홍보 발표. 크림색 바탕, 초록·하늘색 같은 부드러운 색, 크게 둥근 카드와 알약 모양 표식, 사진을 둥글게 잘라 쓴다. 글꼴은 둥근 느낌의 고딕. 과하지 않은 통통 튀는 등장.' },
+  { id: 'free', name: 'AI 에게 맡기기', cls: '', tip: '내용을 보고 AI 가 정함', brief: '' }
+];
+function conceptOf(id) { return DESIGN_CONCEPTS.find(c => c.id === id) || DESIGN_CONCEPTS[0]; }
 
 /* ── 질문 만들기 ── */
 function aiPrompts(src, basePrompt, protag) {
@@ -56,14 +74,30 @@ async function apiAsk(provider, key, model, text, signal) {
     r = await fetch('https://api.anthropic.com/v1/messages', {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', 'x-api-key': key, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true', 'anthropic-beta': 'server-side-fallback-2026-07-01' },
-      body: JSON.stringify({ model: m, max_tokens: 32000, system: AI_SYSTEM, output_config: { effort: 'medium' }, fallbacks: 'default', messages: [{ role: 'user', content: text }] })
+      /* 긴 답(디자인 HTML)도 끊기지 않게 스트리밍으로 받는다 */
+      body: JSON.stringify({ model: m, max_tokens: 64000, stream: true, system: AI_SYSTEM, output_config: { effort: 'medium' }, fallbacks: 'default', messages: [{ role: 'user', content: text }] })
     });
-    j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new Error(`Claude API ${r.status}: ${(j.error && j.error.message) || r.statusText}`);
-    if (j.stop_reason === 'refusal') throw new Error('Claude 가 이 요청을 거절했습니다' + (j.stop_details && j.stop_details.category ? ` (${j.stop_details.category})` : ''));
-    const t = (j.content || []).filter(b => b.type === 'text').map(b => b.text).join('');
-    if (j.stop_reason === 'max_tokens') return t + '\n(답이 길이 한도에서 끊겼습니다)';
-    return t;
+    if (!r.ok) { j = await r.json().catch(() => ({})); throw new Error(`Claude API ${r.status}: ${(j.error && j.error.message) || r.statusText}`); }
+    const rd = r.body.getReader(), dec = new TextDecoder();
+    let buf = '', out = '', stop = null, stopDetails = null;
+    for (;;) {
+      const { done, value } = await rd.read();
+      if (done) break;
+      buf += dec.decode(value, { stream: true });
+      let nl;
+      while ((nl = buf.indexOf('\n\n')) >= 0) {
+        const chunk = buf.slice(0, nl); buf = buf.slice(nl + 2);
+        const line = chunk.split('\n').find(l => l.startsWith('data:'));
+        if (!line) continue;
+        let ev; try { ev = JSON.parse(line.slice(5)); } catch (e) { continue; }
+        if (ev.type === 'content_block_delta' && ev.delta && ev.delta.type === 'text_delta') out += ev.delta.text;
+        else if (ev.type === 'message_delta' && ev.delta) { stop = ev.delta.stop_reason || stop; stopDetails = ev.delta.stop_details || stopDetails; }
+        else if (ev.type === 'error') throw new Error('Claude API: ' + ((ev.error && ev.error.message) || '스트림 오류'));
+      }
+    }
+    if (stop === 'refusal') throw new Error('Claude 가 이 요청을 거절했습니다' + (stopDetails && stopDetails.category ? ` (${stopDetails.category})` : ''));
+    if (stop === 'max_tokens') return out + '\n(답이 길이 한도에서 끊겼습니다)';
+    return out;
   }
   if (provider === 'chatgpt') {
     r = await fetch('https://api.openai.com/v1/chat/completions', {
@@ -79,7 +113,7 @@ async function apiAsk(provider, key, model, text, signal) {
     r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(m)}:generateContent`, {
       method: 'POST', signal,
       headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
-      body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { maxOutputTokens: 32000 } })
+      body: JSON.stringify({ systemInstruction: { parts: [{ text: AI_SYSTEM }] }, contents: [{ role: 'user', parts: [{ text }] }], generationConfig: { maxOutputTokens: 60000 } })
     });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(`Gemini API ${r.status}: ${(j.error && j.error.message) || r.statusText}`);
@@ -89,11 +123,56 @@ async function apiAsk(provider, key, model, text, signal) {
   throw new Error('알 수 없는 AI: ' + provider);
 }
 
+/* ── 새 디자인: AI 가 「발표 엔진」 HTML 을 새로 만든다. 데이터(검수된 JSON)는 프로그램이 넣는다 ── */
+function enginePrompt(design, basePrompt, req) {
+  const head = basePrompt.replace(/OUTPUT_MODE\s*=\s*\w+/, 'OUTPUT_MODE = html');
+  const data = { deck: design.deck, slides: design.slides.map(s => { const o = Object.assign({}, s); for (const k in o) if (k[0] === '_') delete o[k]; return o; }) };
+  const kinds = [...new Set(data.slides.flatMap(s => (s.elements || []).map(e => e.kind)))];
+  const types = [...new Set(data.slides.map(s => s.type))];
+  return head + `
+
+# 이번 작업: 새 디자인의 발표 엔진 만들기
+- 아래 「데이터」(위 JSON 형식, 이미 검수됨)를 그리는 단일 HTML 파일을 **새로 디자인해** 만든다. 흔한 보고서 틀(제목+글머리표+카드 반복)에 머물지 말고, 내용에 어울리는 새로운 시각 언어(배치의 리듬, 크기 대비, 글꼴 조합, 도형·선·여백, 장 전환)를 정해 장마다 변주한다. 단 지침의 디자인·연출·금지 규칙(1600×900, 숫자·그래프 동기화, 시간 값, 속도 곡선, 이모지·보라색 그라데이션 금지 등)은 지킨다.
+- 디자인 요청: ${req && req.trim() ? req.trim() : '내용과 청중에 맞게 자유롭게(단정하되 지루하지 않게)'}
+- 이 데이터에 나오는 장 유형: ${types.join(', ')} / 요소: ${kinds.join(', ')}
+- 계약(프로그램이 이 자리에 데이터를 넣는다. 반드시 지킨다):
+  1. <script id="hsmd-data" type="application/json">{}<\/script> 와 <script id="hsmd-media" type="application/json">{}<\/script> 를 그대로 둔다(내용은 {}).
+  2. 스크립트는 JSON.parse(document.getElementById('hsmd-data').textContent) 로 {deck, slides} 를 읽어 그린다. 그림은 hsmd-media 의 {이름: dataURI} 에서 image 요소의 src_ref 로 찾고, 로고는 media.__logo(있을 때만) 이다.
+  3. 지침의 모든 장 유형과 요소 kind(kpi, hbar, vbar, line, share, table, bullets, process, timeline, cards, callout, note, image, agenda, free)를 그릴 수 있어야 한다(나중에 데이터가 바뀌어도 그려지도록). 모르는 kind 는 글로 보여 준다. 값은 숫자 또는 "1,234명" 같은 글자일 수 있다 — 글자면 원문 그대로 보여 주고 숫자 부분만 센다. vbar 는 values 또는 series, line 은 series, free 는 boxes(x·y·w·h 는 0~1 비율, paras 글, img 그림 이름).
+  4. window.HSMD_MODE 가 'print' 또는 'pdf' 이면(또는 location.hash 가 #print·#pdf) 모든 장을 움직임 없이 최종 상태로 차례대로 1600×900 한 쪽씩(@page{size:1600px 900px;margin:0}) 보여 준다. 'print' 일 때만 다 그린 뒤 window.print() 를 부른다.
+  5. 다 그리면 window.__HSMD_READY__ = true 로 두고, window.parent !== window 이면 parent.postMessage({hsmd:'ready', slides: 장 수, overflow: [넘친 장 번호], errors: [그리기 오류]}, '*') 를 보낸다.
+  6. 데이터의 글·숫자를 바꾸거나 원문에 없는 글·숫자를 덧붙이지 않는다(장식용 기호·쪽 번호 제외).
+  7. 외부 연결은 Google Fonts 만. 슬라이드별 그리기는 try/catch 로 감싼다. 데이터를 화면에 넣을 때 이스케이프한다(<b> 만 예외).
+- 출력: 첫 줄 ###BEGIN###, 그다음 <!DOCTYPE html> 부터 </html> 까지 파일 전체, 마지막 줄 ###END###. 아티팩트·캔버스·미리보기 기능을 쓰지 말고 답변 안에 코드 그대로 적는다. 설명은 쓰지 않는다.
+
+# 데이터(디자인 참고용. 실제 데이터는 프로그램이 hsmd-data 에 넣는다)
+${JSON.stringify(data)}`;
+}
+function engineFromText(t) {
+  let s = String(t || '');
+  const m = s.match(/###BEGIN###([\s\S]*?)(?:###END###|$)/); if (m) s = m[1];
+  const a = s.search(/<!DOCTYPE html|<html[\s>]/i), b = s.toLowerCase().lastIndexOf('</html>');
+  if (a < 0 || b < a) return null;
+  return s.slice(a, b + 7);
+}
+async function runAiEngine(cfg, design, basePrompt, req, onStep, signal) {
+  const text = enginePrompt(design, basePrompt, req);
+  onStep(`${AI_PROVIDERS[cfg.provider].label}: 새 디자인을 만드는 중… (1~3분)`);
+  let html = engineFromText(await aiAskOnce(cfg, text, signal, 'html'));
+  if (!html || !/id=["']hsmd-data["']/.test(html)) {
+    onStep('디자인 답이 약속한 형식이 아니라 한 번 더 묻습니다');
+    html = engineFromText(await aiAskOnce(cfg, text + '\n\n# 다시 요청\n앞선 답에서 HTML 전체를 찾지 못했거나 <script id="hsmd-data"> 자리가 없었습니다. 계약 1~7을 지켜 ###BEGIN### 과 ###END### 사이에 파일 전체만 적어 주세요.', signal, 'html'));
+  }
+  if (!html) throw new Error('AI 답에서 HTML 파일을 찾지 못했습니다.');
+  if (!/id=["']hsmd-data["']/.test(html)) throw new Error('AI 디자인에 데이터 자리(hsmd-data)가 없습니다.');
+  return html;
+}
+
 /* ── 한 번 묻기(웹 로그인 또는 API) ── */
-async function aiAskOnce(cfg, text, signal) {
+async function aiAskOnce(cfg, text, signal, expect) {
   if (cfg.via === 'web') {
     if (!window.HSMD_NATIVE) throw new Error('웹 로그인 연동은 설치형 앱에서만 됩니다.');
-    const r = await window.HSMD_NATIVE.ask(cfg.provider, text);
+    const r = await window.HSMD_NATIVE.ask(cfg.provider, text, { expect: expect || 'json' });
     if (!r || !r.ok) { const e = new Error((r && r.error) || 'AI 응답 없음'); e.code = r && r.code; throw e; }
     return r.text;
   }
