@@ -10,6 +10,8 @@ const fs = require('fs');
 const webai = require('./webai');
 const SITE = (() => { try { return require('./site.json').site; } catch (e) { return ''; } })();
 
+/* 개발 시험은 설치본과 다른 저장 폴더를 쓴다(설치본이 켜져 있어도 시험이 돌도록) */
+if (process.env.HSMD_USERDATA && !app.isPackaged) app.setPath('userData', process.env.HSMD_USERDATA);
 let win = null;
 const tmp = name => { const d = path.join(app.getPath('userData'), 'tmp'); fs.mkdirSync(d, { recursive: true }); return path.join(d, name); };
 const log = m => { try { fs.appendFileSync(path.join(app.getPath('userData'), 'hsmd.log'), `[${new Date().toISOString()}] ${m}\n`); } catch (e) {} };
@@ -37,6 +39,22 @@ else {
     if (SITE) webai.refreshRemote(SITE);
     setTimeout(initUpdate, 5000);
     if (process.env.HSMD_SELFTEST && !app.isPackaged) selfTest(process.env.HSMD_SELFTEST);
+    if (process.env.HSMD_FAKEAI && !app.isPackaged) (async () => {
+      const out = {}, F = process.env.HSMD_FAKEAI_OUT;
+      const trace = m => fs.appendFileSync(F + '.trace.txt', `[${new Date().toISOString().slice(11, 19)}] ${m}\n`);
+      try {
+        await webai._fake(process.env.HSMD_FAKEAI + '?mode=artifact');
+        out.artifactJson = await webai.ask('fake', '시험 질문 ###BEGIN### 과 ###END### 사이', { timeoutMs: 60000, trace });
+        trace('--- html');
+        await webai._fake(process.env.HSMD_FAKEAI + '?mode=artifact');
+        out.artifactHtml = await webai.ask('fake', '새 디자인의 발표 엔진 만들기', { expect: 'html', timeoutMs: 60000, trace });
+        trace('--- text');
+        await webai._fake(process.env.HSMD_FAKEAI + '?mode=text');
+        out.textJson = await webai.ask('fake', '시험 질문', { timeoutMs: 60000, trace });
+      } catch (e) { out.error = e.stack; }
+      fs.writeFileSync(F, JSON.stringify(out, null, 2));
+      app.quit();
+    })();
   });
 }
 app.on('window-all-closed', () => app.quit());
@@ -100,7 +118,16 @@ function initUpdate() {
 ipcMain.handle('ai:status', (_e, id) => webai.status(id));
 ipcMain.handle('ai:login', (_e, id) => webai.login(id));
 ipcMain.handle('ai:ask', async (_e, id, text, o) => {
-  try { const r = await webai.ask(id, String(text || ''), { expect: o && o.expect === 'html' ? 'html' : 'json', timeoutMs: o && o.expect === 'html' ? 15 * 60 * 1000 : undefined }); log(`ask ${id} ${r.ok ? 'ok ' + r.text.length : r.code + ' ' + r.error}`); if (win) win.focus(); return r; }
+  try {
+    const r = await webai.ask(id, String(text || ''), {
+      expect: o && o.expect === 'html' ? 'html' : 'json', timeoutMs: o && o.expect === 'html' ? 15 * 60 * 1000 : undefined,
+      onProgress: p => { if (win && !win.isDestroyed()) win.webContents.send('ai:progress', p); }
+    });
+    log(`ask ${id} ${o && o.expect || 'json'} ${r.ok ? 'ok ' + r.text.length : r.code + ' ' + r.error}` + (r.diag ? '\n  진단: ' + JSON.stringify(r.diag) : ''));
+    if (win) win.focus();
+    delete r.diag;
+    return r;
+  }
   catch (e) { log('ask ERR ' + e.stack); return { ok: false, code: 'ERROR', error: e.message }; }
 });
 ipcMain.handle('app:version', () => app.getVersion());

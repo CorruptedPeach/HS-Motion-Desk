@@ -354,12 +354,19 @@ $('#aiKey').addEventListener('change', () => { aiCfg.keys[aiCfg.provider] = $('#
 $('#aiModel').addEventListener('change', () => { aiCfg.models[aiCfg.provider] = $('#aiModel').value.trim(); aiSave(); });
 $('#aiLogin').onclick = async () => { if (NATIVE) { await NATIVE.login(aiCfg.provider); aiRefresh(); } };
 if (NATIVE && NATIVE.onStatus) NATIVE.onStatus(() => aiRefresh());
+if (NATIVE && NATIVE.onProgress) NATIVE.onProgress(p => {
+  if (!S.aiBusy) return;
+  const m = Math.floor(p.sec / 60), s = p.sec % 60, P = AI_PROVIDERS[p.id] || { label: 'AI' };
+  const t = `${P.label} ${p.writing ? '답 쓰는 중' : '답 확인 중'}… ${m ? m + '분 ' : ''}${s}초`;
+  $('#aiRunMsg').dataset.base = $('#aiRunMsg').dataset.base || '';
+  $('#aiRunMsg').textContent = ($('#aiRunMsg').dataset.base ? $('#aiRunMsg').dataset.base + ' · ' : '') + t;
+});
 $('#aiRun').onclick = async () => {
   if (S.aiBusy) return;
   if (!S.src) { toast('먼저 원본 파일을 넣어 주세요.'); return; }
   S.aiBusy = true; $('#aiRun').disabled = true;
   const cfg = { provider: aiCfg.provider, via: aiCfg.via, key: aiCfg.keys[aiCfg.provider], model: aiCfg.models[aiCfg.provider] || AI_PROVIDERS[aiCfg.provider].model };
-  const msg = t => { $('#aiRunMsg').textContent = t; $('#msg').textContent = t; };
+  const msg = t => { $('#aiRunMsg').textContent = t; $('#aiRunMsg').dataset.base = t; $('#msg').textContent = t; };
   try {
     step(2, '');
     const r = await runAiDesign(cfg, S.src, $('#prompt').value, $('#protag').value.trim(), (t) => msg(t));
@@ -396,7 +403,7 @@ $('#aiDesign').onclick = async () => {
   if (S.aiBusy || !S.design) return;
   S.aiBusy = true; aiRefresh();
   const cfg = { provider: aiCfg.provider, via: aiCfg.via, key: aiCfg.keys[aiCfg.provider], model: aiCfg.models[aiCfg.provider] || AI_PROVIDERS[aiCfg.provider].model };
-  const msg = t => { $('#aiRunMsg').textContent = t; $('#msg').textContent = t; };
+  const msg = t => { $('#aiRunMsg').textContent = t; $('#aiRunMsg').dataset.base = t; $('#msg').textContent = t; };
   try {
     step(3, '');
     /* 디자인에 넘길 데이터: AI 연출이 있으면 그것, 없으면 규칙 연출 */

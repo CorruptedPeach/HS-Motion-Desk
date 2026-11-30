@@ -9,5 +9,6 @@ contextBridge.exposeInMainWorld('HSMD_NATIVE', {
   present: html => call('deck:present', html),
   savePdf: (html, name, n) => call('deck:pdf', html, name, n),
   version: () => call('app:version'),
+  onProgress: fn => { ipcRenderer.on('ai:progress', (_e, p) => { try { fn(p); } catch (e) {} }); },
   onStatus: fn => { ipcRenderer.on('ai:changed', (_e, id) => { try { fn(id); } catch (e) {} }); }
 });

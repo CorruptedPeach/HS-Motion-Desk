@@ -51,6 +51,7 @@ function aiPrompts(src, basePrompt, protag) {
       else rules.push('표지·목차는 앞 묶음에서 만들었으니 다시 만들지 않는다. deck 은 {} 로 둬도 된다. 마무리 장은 마지막 묶음에서만 만든다.');
     }
     rules.push('출력 형식: 첫 줄에 ###BEGIN###, 그다음 JSON 하나, 마지막 줄에 ###END###. 그 밖의 설명·코드 울타리는 쓰지 않는다.');
+    rules.push('아티팩트(Artifacts)·캔버스(Canvas)·파일 첨부·미리보기 기능을 쓰지 않는다. 답변 본문에 글로 그대로 적는다(프로그램이 답변 글을 읽는다). 줄바꿈 없이 한 줄로 이어 써도 된다.');
     return { label: only ? `연출 ${k + 1}/${groups.length} (슬라이드 ${only[0]}~${only[only.length - 1]})` : '연출', only,
       text: head + '\n\n# 이번 작업\n' + rules.map(r => '- ' + r).join('\n') + '\n\n# 입력\n' + (src ? outlineText(src, only) : '(원본 없음)') };
   });
