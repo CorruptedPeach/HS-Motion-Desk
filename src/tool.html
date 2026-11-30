@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>HS Motion Deck</title>
+<meta name="description" content="PPT·엑셀 원본을 움직이는 웹 발표자료(단일 HTML·PDF)로 바꾸는 도구">
+<style>
+:root{--bg:#f3f5f9;--panel:#fff;--fg:#16213a;--muted:#5b6476;--line:#e1e6ee;--pri:#1c4f9c;--pri2:#163f7d;--ok:#1f8a4c;--warn:#d98a00;--bad:#c8371e;--soft:#eef3fb}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:"IBM Plex Sans KR","Noto Sans KR","Malgun Gothic",sans-serif;background:var(--bg);color:var(--fg);font-size:14px;display:flex;flex-direction:column;word-break:keep-all}
+header{display:flex;align-items:center;gap:16px;padding:12px 22px;background:#0f1f45;color:#fff}
+header .mark{width:26px;height:26px;border-radius:7px;background:linear-gradient(135deg,#2e6ad1 0 50%,#2f8f83 50%)}
+header b{font-size:17px;letter-spacing:.01em}
+header .ver{font-size:12px;opacity:.6}
+header .tag{opacity:.75;margin-left:8px}
+header .sp{flex:1}
+header a{color:#cfe0ff;font-size:13px;text-decoration:none}
+#upd{background:#ffd666;color:#16213a;border-radius:8px;padding:5px 10px;font-size:13px;font-weight:600}
+#upd a{color:#16213a;text-decoration:underline;margin-left:6px}
+main{flex:1;display:grid;grid-template-columns:290px 1fr 380px;min-height:0}
+aside,#right{background:var(--panel);overflow:auto;border-right:1px solid var(--line)}
+#right{border-right:0;border-left:1px solid var(--line);display:flex;flex-direction:column}
+.sec{padding:16px 18px;border-bottom:1px solid var(--line)}
+.sec h3{margin:0 0 10px;font-size:13px;color:var(--muted);font-weight:700;letter-spacing:.02em}
+label.r{display:flex;gap:8px;align-items:flex-start;margin:7px 0;cursor:pointer;line-height:1.4}
+label.r small{display:block;color:var(--muted)}
+.seg{display:flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{flex:1;border:0;background:#fff;padding:7px 4px;cursor:pointer;font:inherit;color:var(--muted)}
+.seg button.on{background:var(--pri);color:#fff}
+.colors{display:flex;gap:10px;margin-top:8px}
+.colors label{display:flex;flex-direction:column;align-items:center;font-size:11px;color:var(--muted);gap:3px}
+.colors input{width:40px;height:28px;border:1px solid var(--line);border-radius:6px;padding:0;background:none;cursor:pointer}
+input[type=text],textarea{width:100%;font:inherit;border:1px solid var(--line);border-radius:8px;padding:8px 10px;background:#fff;color:var(--fg)}
+textarea{resize:vertical;font-family:Consolas,"D2Coding",monospace;font-size:12px;line-height:1.45}
+.btn{border:1px solid var(--line);background:#fff;color:var(--fg);border-radius:8px;padding:8px 13px;font:inherit;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{border-color:var(--pri);color:var(--pri)}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}.btn.pri:hover{background:var(--pri2);color:#fff}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.sm{padding:5px 9px;font-size:12px}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0;padding:18px 20px;gap:12px}
+#drop{flex:1;border:2px dashed #b9c5d8;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;background:#fff;transition:.2s;padding:30px}
+#drop.over{border-color:var(--pri);background:var(--soft)}
+#drop h2{margin:6px 0 0;font-size:22px}
+#drop p{margin:0;color:var(--muted);line-height:1.6}
+.dz-ic{width:64px;height:64px;border-radius:16px;background:var(--soft);display:grid;place-items:center;color:var(--pri)}
+.how{display:flex;gap:18px;margin-top:18px;color:var(--muted);font-size:13px}
+.how b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;margin-right:6px}
+#result{flex:1;display:none;flex-direction:column;gap:12px;min-height:0}
+#result.on{display:flex}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.bar .fname{font-weight:700;margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:40%}
+.pvwrap{flex:1;min-height:0;display:flex;align-items:center;justify-content:center}
+.pv{position:relative;width:100%;max-height:100%;aspect-ratio:16/9;background:#0b0f1a;border-radius:12px;overflow:hidden;box-shadow:0 8px 30px rgba(15,31,69,.18)}
+.pv iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.hint{color:var(--muted);font-size:12px;text-align:center}
+#steps{display:flex;gap:6px;flex-wrap:wrap}
+.st{flex:1;min-width:60px;text-align:center;font-size:12px;padding:6px 4px;border-radius:8px;background:var(--bg);color:var(--muted)}
+.st.run{background:var(--soft);color:var(--pri);font-weight:700}.st.ok{background:#e6f4ec;color:var(--ok);font-weight:700}
+#msg{font-size:12px;color:var(--muted);margin-top:8px;min-height:16px}
+.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:#fff;z-index:2}
+.tabs button{flex:1;border:0;background:none;padding:11px 4px;font:inherit;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent}
+.tabs button.on{color:var(--pri);border-color:var(--pri)}
+.pane{display:none;padding:14px 16px;overflow:auto}.pane.on{display:block}
+ul.chk{list-style:none;margin:0;padding:0}
+ul.chk li{display:flex;gap:9px;padding:8px 0;border-bottom:1px solid var(--line);line-height:1.45}
+ul.chk li i{flex:0 0 auto;width:18px;height:18px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff;margin-top:1px}
+.ok i{background:var(--ok)}.warn i{background:var(--warn)}.bad i{background:var(--bad)}.info i{background:#8a94a6}
+ul.chk small{color:var(--muted);display:block;word-break:break-all}
+ol.outl{list-style:none;margin:0;padding:0}
+ol.outl li{display:grid;grid-template-columns:22px 30px 1fr;gap:6px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line)}
+ol.outl .no{color:var(--muted);font-size:12px;text-align:right}
+ol.outl .ty{font-size:10px;color:var(--pri);background:var(--soft);border-radius:5px;padding:2px 4px;text-align:center;overflow:hidden;white-space:nowrap}
+ol.outl input[type=text]{padding:5px 7px;font-size:13px}
+ol.outl li.off input[type=text]{opacity:.4;text-decoration:line-through}
+.mut{color:var(--muted);font-size:12px;line-height:1.55}
+.row{display:flex;gap:8px;align-items:center;margin:8px 0}
+#toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#16213a;color:#fff;padding:10px 16px;border-radius:10px;opacity:0;transition:.25s;pointer-events:none;z-index:9}
+#toast.on{opacity:1}
+footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border-top:1px solid var(--line);display:flex;gap:12px}
+@media (max-width:1100px){main{grid-template-columns:1fr}aside,#right{border:0}#center{min-height:70vh}}
+</style>
+</head><body>
+<header><span class="mark"></span><b>HS Motion Deck</b><span class="ver" id="ver"></span><span class="tag">PPT·엑셀 원본을 움직이는 웹 발표자료로</span><span class="sp"></span><span id="upd" hidden></span><a href="#" id="helpLink">사용법</a></header>
+<main>
+  <aside>
+    <div class="sec">
+      <h3>연출 방식</h3>
+      <label class="r"><input type="radio" name="mode" value="rule" checked><span>규칙 연출<small>바로 만듭니다. 원본 제목·숫자를 그대로 씁니다.</small></span></label>
+      <label class="r"><input type="radio" name="mode" value="ai"><span>AI 설계 붙여넣기<small>오른쪽 「AI 설계」 탭에서 프롬프트를 복사해 AI 에게 보내고, 받은 JSON 을 붙여 넣습니다(결론형 제목).</small></span></label>
+    </div>
+    <div class="sec">
+      <h3>꾸밈</h3>
+      <div class="seg" id="theme"><button data-v="light" class="on">밝게</button><button data-v="dark">어둡게</button></div>
+      <label class="r" style="margin-top:12px"><input type="checkbox" id="srcColors" checked><span>원본 테마 색 쓰기<small>끄면 아래 색을 씁니다</small></span></label>
+      <div class="colors">
+        <label><input type="color" id="cPri" value="#1c4f9c">주조</label>
+        <label><input type="color" id="cSec" value="#2f8f83">보조</label>
+        <label><input type="color" id="cAl" value="#d98a00">주의</label>
+        <label><input type="color" id="cUp" value="#1f8a4c">상승</label>
+        <label><input type="color" id="cDn" value="#c8371e">하락</label>
+      </div>
+    </div>
+    <div class="sec">
+      <h3>내용</h3>
+      <label class="mut" for="protag">강조할 주인공 항목(우리 기관·제품 이름)</label>
+      <input type="text" id="protag" placeholder="예: 한서대학교" style="margin-top:6px">
+      <label class="r"><input type="checkbox" id="agenda" checked><span>5장 이상이면 목차 넣기</span></label>
+      <label class="r"><input type="checkbox" id="srcLogo" checked><span>원본 로고를 표지·머리띠에</span></label>
+      <div class="row"><button class="btn sm" id="logoBtn">로고 파일 고르기</button><span class="mut" id="logoName">없음</span></div>
+      <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>
+    </div>
+    <div class="sec">
+      <h3>내보내기</h3>
+      <label class="r"><input type="checkbox" id="webfont" checked><span>웹 글꼴(IBM Plex Sans KR)<small>인터넷이 없으면 맑은 고딕으로 보입니다</small></span></label>
+    </div>
+  </aside>
+
+  <section id="center">
+    <div id="drop">
+      <div class="dz-ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+      <h2>원본 파일을 여기에 끌어다 놓으세요</h2>
+      <p>PowerPoint(.pptx) · 엑셀(.xlsx) · CSV<br>글·표·차트·숫자·그림·발표자 노트를 읽어 움직이는 발표자료(단일 HTML)로 바꿉니다.<br>파일은 이 컴퓨터 밖으로 나가지 않습니다.</p>
+      <button class="btn pri" id="pick">파일 고르기</button>
+      <input type="file" id="file" accept=".pptx,.xlsx,.csv,.tsv,.json" hidden>
+      <div class="how"><span><b>1</b>파일 넣기</span><span><b>2</b>검수·제목 다듬기</span><span><b>3</b>HTML·PDF 저장</span></div>
+    </div>
+    <div id="result">
+      <div class="bar">
+        <span class="fname" id="fname"></span>
+        <button class="btn pri" id="present">크게 발표하기</button>
+        <button class="btn" id="saveHtml">HTML 저장</button>
+        <button class="btn" id="savePdf">PDF 저장</button>
+        <button class="btn" id="saveJson">설계 JSON</button>
+        <button class="btn" id="newFile">새 파일</button>
+      </div>
+      <div class="pvwrap"><div class="pv"><iframe id="pv" title="미리보기"></iframe></div></div>
+      <div class="hint">미리보기 — 화면을 누르거나 → ← 로 넘깁니다 · F 전체 화면 · N 발표자 노트</div>
+    </div>
+  </section>
+
+  <section id="right">
+    <div class="sec">
+      <div id="steps"><div class="st" data-s="0">판독</div><div class="st" data-s="1">분석</div><div class="st" data-s="2">연출</div><div class="st" data-s="3">조립</div><div class="st" data-s="4">검수</div></div>
+      <div id="msg">파일을 넣으면 시작합니다.</div>
+    </div>
+    <div class="tabs"><button data-t="chk" class="on">검수</button><button data-t="out">장 목록</button><button data-t="ai">AI 설계</button></div>
+    <div class="pane on" id="p-chk"><ul class="chk" id="checks"><li class="info"><i>i</i><span>아직 만든 발표자료가 없습니다.</span></li></ul></div>
+    <div class="pane" id="p-out"><p class="mut">제목을 고치거나 체크를 풀어 장을 빼면 바로 다시 만듭니다. 결론형 제목(예: 「매출 3년 연속 증가: 120 → 145 → 171억」)으로 고쳐 보세요.</p><ol class="outl" id="outline"></ol></div>
+    <div class="pane" id="p-ai">
+      <p class="mut">① 원본을 넣은 뒤 「프롬프트 복사」 → ② AI(Claude 등)에 붙여 넣기 → ③ 받은 JSON 을 아래에 붙여 넣고 「이 설계로 만들기」. PDF·워드 원본은 AI 에 파일을 직접 올리고 JSON 만 받아 와도 됩니다(그림은 빠집니다).</p>
+      <div class="row"><button class="btn pri sm" id="copyPrompt">프롬프트 + 원본 복사</button><button class="btn sm" id="editPrompt">지침 고치기</button><a class="btn sm" href="https://claude.ai/new" target="_blank" rel="noopener">Claude 열기</a></div>
+      <div id="promptBox" hidden><textarea id="prompt" rows="14"></textarea><div class="row"><button class="btn sm" id="resetPrompt">처음 지침으로</button><span class="mut">이 브라우저에 저장됩니다</span></div></div>
+      <textarea id="aiJson" rows="12" placeholder="AI 가 준 JSON 을 여기에 붙여 넣으세요"></textarea>
+      <div class="row"><button class="btn pri sm" id="applyAi">이 설계로 만들기</button><button class="btn sm" id="backRule">규칙 연출로 돌아가기</button></div>
+      <div class="mut" id="aiMsg"></div>
+    </div>
+  </section>
+</main>
+<footer><span>HS Motion Deck</span><span>원본 파일은 브라우저 안에서만 처리됩니다</span><span class="sp" style="flex:1"></span><a id="offline" href="HS-Motion-Deck.html" download>오프라인용 파일 내려받기</a></footer>
+<div id="toast"></div>
+
+<script type="text/plain" id="tpl-css">@PLAYER_CSS@</script>
+<script type="text/plain" id="tpl-js">@PLAYER_JS@</script>
+<script type="text/plain" id="tpl-prompt">@PROMPT@</script>
+<script>
+const APP_VERSION = '@VERSION@';
+const APP_BUILD = +'@BUILD@';
+const SITE_URL = '@SITE_URL@';
+@EXTRACT_JS@
+@DESIGN_JS@
+@APP_JS@
+</script>
+</body></html>
