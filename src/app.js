@@ -11,7 +11,8 @@ $('#ver').textContent = 'v' + APP_VERSION;
 
 /* ── 설정 ── */
 const opt = {
-  mode: () => ($('input[name=mode]:checked') || {}).value || 'rule',
+  /* 화면에는 AI 결과만 — AI 완성본(HTML)이 있으면 그것, 붙여 넣은 AI 설계(JSON)만 있으면 그것, 없으면 아무것도 그리지 않는다 */
+  mode: () => S.written ? 'aihtml' : S.ai ? 'ai' : 'none',
   theme: () => ($('#theme .on') || {}).dataset.v || 'light'
 };
 function loadSettings() {
@@ -46,7 +47,7 @@ async function takeFile(f) {
   if (ext === 'ppt') { toast('예전 형식(.ppt)은 PowerPoint 에서 .pptx 로 저장한 뒤 넣어 주세요.'); return; }
   if (['pdf', 'doc', 'docx', 'hwp', 'hwpx'].includes(ext)) { toast('PDF·워드는 「AI 설계」 탭: AI 에 파일을 올리고 받은 JSON 을 붙여 넣으세요.'); selectTab('ai'); return; }
   S.base = f.name.replace(/\.[^.]+$/, '');
-  S.edits = {}; S.media = {}; S.ai = null; S.rule = null;
+  S.edits = {}; S.media = {}; S.ai = null; S.rule = null; S.written = null; S.writtens = [];
   $('#fname').textContent = f.name;
   try {
     step(0, `${f.name} 읽는 중`);
@@ -55,7 +56,6 @@ async function takeFile(f) {
       S.src = null; S.reg = null;
       const obj = parseLooseJson(await f.text());
       S.ai = normalizeAiDesign(obj, null, { deck: designDeck({ type: 'xlsx', sheets: [], name: f.name, title: S.base }, {}).deck, logo: null });
-      document.querySelector('input[name=mode][value=ai]').checked = true;
     } else if (ext === 'pptx') S.src = await parsePptx(await f.arrayBuffer(), f.name, m => { $('#msg').textContent = m; });
     else if (ext === 'xlsx') S.src = await parseXlsx(await f.arrayBuffer(), f.name);
     else if (ext === 'csv' || ext === 'tsv') S.src = parseCsv(await f.text(), f.name);
@@ -101,7 +101,22 @@ function currentDesign() {
   out.slides.forEach((s, i) => s.id = i + 1);
   return out;
 }
+/* 원본만 읽은 상태: 미리보기 없이 「AI 로 만들기」만 안내한다 */
+function showReady() {
+  S.html = null; S.design = null;
+  $('#drop').style.display = 'none'; $('#result').classList.remove('on'); $('#ready').hidden = false;
+  $('#readyName').textContent = $('#fname').textContent || '원본';
+  const s = S.src;
+  $('#readyInfo').textContent = !s ? '' : s.type === 'pptx'
+    ? `${s.slides.filter(x => !x.hidden).length}장(숨긴 장 ${s.slides.filter(x => x.hidden).length}) · 그림 ${Object.keys(s.media).length}개 · 숫자 ${S.reg ? S.reg.all.size : 0}종을 읽었습니다`
+    : `시트 ${s.sheets.length}개 · 숫자 ${S.reg ? S.reg.all.size : 0}종을 읽었습니다`;
+  $('#outline').innerHTML = '';
+  renderChecks(baseChecksSrc());
+  step(5, '원본을 읽었습니다 — 「AI 로 발표자료 만들기」를 누르세요');
+  aiRefresh();
+}
 async function make() {
+  if (opt.mode() === 'none') { if (S.src) showReady(); return; }
   if (S.building) { S.again = true; return; }
   S.building = true;
   try {
@@ -112,13 +127,12 @@ async function make() {
     step(3, `${d.slides.length}장을 조립하고 있습니다`); await tick();
     const media = await collectMedia(d);
     const written = opt.mode() === 'aihtml' && S.written;
-    if (opt.mode() === 'aihtml' && !S.written) toast('아직 AI 완성본이 없습니다 — 「AI 로 발표자료 만들기」를 눌러 주세요. 지금은 기본 미리보기입니다.');
     const html = written ? await buildWrittenHtml(S.written) : buildHtml(d, media);
     S.html = html; S.design = d; S.isWritten = !!written;
     S.frame = null;
     /* 미리보기는 격리(sandbox)된 틀에서 — AI 가 만든 코드도 이 도구의 저장값(API 키 등)에 손대지 못한다 */
     $('#pv').srcdoc = html;
-    $('#drop').style.display = 'none'; $('#result').classList.add('on');
+    $('#drop').style.display = 'none'; $('#ready').hidden = true; $('#result').classList.add('on');
     step(4, '만든 발표자료를 열어 확인하고 있습니다');
     if (S.isWritten) renderOutlineWritten(html); else renderOutline(d);
     renderChecks(baseChecks(d, html));
@@ -225,6 +239,14 @@ function openSandboxed(html, mode) {
 }
 
 /* ── 검수 ── */
+function baseChecksSrc() {
+  const C = [];
+  if (S.src && S.src.type === 'pptx') C.push({ lv: 'ok', t: `판독: ${S.src.slides.length}장`, d: `그림 ${Object.keys(S.src.media).length}개 · 숫자 ${S.reg ? S.reg.all.size : 0}종` });
+  else if (S.src) C.push({ lv: 'ok', t: `판독: 시트 ${S.src.sheets.length}개`, d: S.src.sheets.map(s => `${s.name} ${s.rows.length}행`).join(' · ') });
+  if (S.src && S.src.skipped.length) C.push({ lv: 'warn', t: `읽지 못한 개체 ${S.src.skipped.length}건`, d: S.src.skipped.slice(0, 6).map(x => `장 ${x.n} ${x.what}`).join(' · ') });
+  C.push({ lv: 'info', t: 'AI 완성본을 기다립니다', d: '만들어지면 숫자 대조·화면 넘침을 검사합니다' });
+  return C;
+}
 function baseChecks(d, html) {
   const C = [];
   if (S.src) {
@@ -276,10 +298,10 @@ $('#saveJson').onclick = () => { if (!S.design) return; const d = { deck: S.desi
 $('#present').onclick = () => { if (!S.html) return; if (window.HSMD_NATIVE) return window.HSMD_NATIVE.present(S.html); openSandboxed(S.html); };
 $('#savePdf').onclick = async () => {
   if (!S.html) return;
-  if (window.HSMD_NATIVE) { toast('PDF 를 만들고 있습니다…'); const r = await window.HSMD_NATIVE.savePdf(withMode(S.html, 'pdf'), `${S.base || '발표자료'}_동적발표.pdf`, S.design.slides.length); if (r && r.ok) toast(`PDF 저장: ${r.pages || ''}쪽`); else if (r && !r.canceled) toast('PDF 실패: ' + (r.error || '')); return; }
+  if (window.HSMD_NATIVE) { toast('PDF 를 만들고 있습니다…'); const r = await window.HSMD_NATIVE.savePdf(withMode(S.html, 'pdf'), `${S.base || '발표자료'}_동적발표.pdf`, (S.frame && S.frame.slides) || S.design.slides.length); if (r && r.ok) toast(`PDF 저장: ${r.pages || ''}쪽`); else if (r && !r.canceled) toast('PDF 실패: ' + (r.error || '')); return; }
   openSandboxed(S.html, 'print'); toast('인쇄 창에서 「PDF로 저장」 · 「배경 그래픽」을 켜 주세요');
 };
-$('#newFile').onclick = () => { $('#result').classList.remove('on'); $('#drop').style.display = ''; $('#file').value = ''; step(-1, '파일을 넣으면 시작합니다.'); };
+$('#newFile').onclick = () => { $('#result').classList.remove('on'); $('#ready').hidden = true; $('#drop').style.display = ''; $('#file').value = ''; step(-1, '파일을 넣으면 시작합니다.'); };
 
 /* ── AI 설계 ── */
 function selectTab(t) { $$('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t)); $$('.pane').forEach(p => p.classList.toggle('on', p.id === 'p-' + t)); }
@@ -301,7 +323,7 @@ $('#applyAi').onclick = async () => {
     const raw = $('#aiJson').value;
     const asHtml = engineFromText(raw);
     if (asHtml) {
-      S.written = asHtml; document.querySelector('input[name=mode][value=aihtml]').checked = true;
+      S.written = asHtml;
       $('#aiMsg').textContent = `AI 완성본 HTML 을 읽었습니다(${Math.round(asHtml.length / 1024)}KB).`;
       if (!$('#fname').textContent) $('#fname').textContent = 'AI 완성본';
       await make(); selectTab('chk'); return;
@@ -312,13 +334,11 @@ $('#applyAi').onclick = async () => {
     if (S.src) S.ai.issues = (S.ai.issues || []).concat(ours.issues.filter(i => i.type === 'uncertain_read'));
     if (!S.base) S.base = (S.ai.deck.title || '발표자료').slice(0, 40);
     S.edits = {};
-    document.querySelector('input[name=mode][value=ai]').checked = true;
     $('#aiMsg').textContent = `AI 설계 ${S.ai.slides.length}장을 읽었습니다.`;
     if (!$('#fname').textContent) $('#fname').textContent = S.ai.deck.title || 'AI 설계';
     await make(); selectTab('chk');
   } catch (e) { $('#aiMsg').textContent = '읽지 못했습니다: ' + e.message; }
 };
-$('#backRule').onclick = () => { document.querySelector('input[name=mode][value=rule]').checked = true; S.edits = {}; make(); };
 
 /* ── 옵션 변경 → 다시 만들기 ── */
 let optT = null;
@@ -326,7 +346,6 @@ const remake = () => { saveSettings(); syncColorInputs(); if (S.src || S.ai) { c
 $$('#theme button').forEach(b => b.onclick = () => { $$('#theme button').forEach(x => x.classList.toggle('on', x === b)); remake(); });
 ['srcColors', 'agenda', 'srcLogo', 'webfont', 'cPri', 'cSec', 'cAl', 'cUp', 'cDn'].forEach(id => $('#' + id).addEventListener('change', remake));
 $('#protag').addEventListener('change', remake);
-$$('input[name=mode]').forEach(r => r.addEventListener('change', () => { if (r.value === 'ai' && !S.ai) selectTab('ai'); S.edits = {}; remake(); }));
 $('#logoBtn').onclick = () => $('#logoFile').click();
 $('#logoFile').onchange = async () => {
   const f = $('#logoFile').files[0]; if (!f) return;
@@ -342,7 +361,7 @@ $('#file').onchange = () => takeFile($('#file').files[0]);
 ['dragenter', 'dragover'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); dz.classList.add('over'); }));
 ['dragleave', 'drop'].forEach(t => document.addEventListener(t, e => { e.preventDefault(); if (t === 'drop' || e.target === dz) dz.classList.remove('over'); }));
 document.addEventListener('drop', e => { const f = e.dataTransfer && e.dataTransfer.files[0]; if (f) takeFile(f); });
-$('#helpLink').onclick = e => { e.preventDefault(); alert('HS Motion Deck 사용법\n\n1. PPT(.pptx)·엑셀(.xlsx)·CSV 를 끌어다 놓습니다.\n2. 오른쪽 「검수」에서 숫자 대조·화면 넘침·점검 사항을 봅니다.\n3. 「장 목록」에서 제목을 결론형으로 고치거나 장을 뺍니다.\n4. 더 좋은 연출은 「AI 설계」: 프롬프트를 복사해 AI 에 보내고 받은 JSON 을 붙여 넣습니다.\n5. HTML 저장(더블클릭으로 열림) · PDF 저장(인쇄 창에서 PDF로 저장).\n\n발표 조작: → ← 스페이스 PageUp/Down Home End · F 전체 화면 · N 발표자 노트'); };
+$('#helpLink').onclick = e => { e.preventDefault(); alert('HS Motion Deck 사용법\n\n1. PPT(.pptx)·엑셀(.xlsx)·CSV 를 끌어다 놓습니다.\n2. 왼쪽 「AI 로 발표자료 만들기」를 누르면 AI 가 완성본을 씁니다(로그인 또는 API 키 필요).\n3. 오른쪽 「검수」에서 숫자 대조·화면 넘침을 봅니다.\n4. 앱 연동 없이: 「AI 설계」 탭에서 프롬프트를 복사해 AI 에 보내고 받은 HTML 을 붙여 넣습니다.\n5. HTML 저장(더블클릭으로 열림) · PDF 저장(인쇄 창에서 PDF로 저장).\n\n발표 조작: → ← 스페이스 PageUp/Down Home End · F 전체 화면 · N 발표자 노트'); };
 if (!('DecompressionStream' in window)) { $('#msg').textContent = '이 브라우저는 너무 오래되었습니다. 최신 Chrome·Edge 로 열어 주세요.'; }
 /* ── AI 연출(내 계정 로그인 · API 키) ── */
 const NATIVE = window.HSMD_NATIVE || null;
@@ -371,6 +390,7 @@ async function aiRefresh() {
   } else ready = !!aiCfg.keys[aiCfg.provider];
   $('#aiRun').disabled = !(ready && S.src) || S.aiBusy;
   $('#aiDesign').disabled = !(ready && S.src) || S.aiBusy;
+  $('#readyGo').disabled = $('#aiDesign').disabled; $('#readyGo').textContent = S.aiBusy ? 'AI 가 쓰는 중…' : ready ? 'AI 로 발표자료 만들기' : 'AI 로그인(또는 API 키)이 필요합니다';
   $('#aiRun').dataset.ready = ready ? '1' : '';
 }
 $$('#aiProv button').forEach(b => b.onclick = () => { aiCfg.provider = b.dataset.v; aiSave(); aiRefresh(); });
@@ -400,13 +420,12 @@ $('#aiRun').onclick = async () => {
     S.ai = normalizeAiDesign(r.merged, S.src, ours);
     S.ai.issues = (S.ai.issues || []).concat(ours.issues.filter(i => i.type === 'uncertain_read'));
     S.edits = {};
-    document.querySelector('input[name=mode][value=ai]').checked = true;
     msg(`AI 연출 ${S.ai.slides.length}장 받음 (질문 ${r.asks}번)`);
     await make(); selectTab('chk');
   } catch (e) {
     console.error(e);
     msg('AI 연출 실패: ' + e.message + (e.code === 'LOGGED_OUT' ? ' — 「로그인」을 눌러 다시 로그인하세요' : e.code === 'LIMIT' ? ' — 사용량 한도입니다. 잠시 뒤에 하거나 다른 AI 를 고르세요' : ''));
-    toast('AI 연출 실패 — 규칙 연출은 그대로 있습니다');
+    toast('AI 연출 실패 — 다시 눌러 주세요');
   } finally { S.aiBusy = false; aiRefresh(); }
 };
 
@@ -426,7 +445,7 @@ function renderConcepts() {
 $('#concepts').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   store.set('concept', b.dataset.v); renderConcepts();
-  if (S.src || S.ai) { if (opt.mode() === 'aihtml') toast('AI 완성본은 「AI 로 발표자료 만들기」를 다시 눌러야 이 컨셉으로 바뀝니다'); make(); }
+  if (S.written) toast('「AI 로 발표자료 만들기」를 다시 누르면 이 컨셉으로 새로 씁니다'); else if (S.ai) make();
 });
 renderConcepts();
 $('#aiReq').value = store.get('aiReq', '');
@@ -435,20 +454,19 @@ $('#aiDesign').onclick = async () => {
   if (S.aiBusy || !S.src) return;
   S.aiBusy = true; aiRefresh();
   const cfg = { provider: aiCfg.provider, via: aiCfg.via, key: aiCfg.keys[aiCfg.provider], model: aiCfg.models[aiCfg.provider] || AI_PROVIDERS[aiCfg.provider].model };
-  const msg = t => { $('#aiRunMsg').textContent = t; $('#aiRunMsg').dataset.base = t; $('#msg').textContent = t; };
+  const msg = t => { $('#aiRunMsg').textContent = t; $('#aiRunMsg').dataset.base = t; $('#msg').textContent = t; if ($('#readyMsg')) $('#readyMsg').textContent = t; };
   try {
     step(2, '');
     const cc = conceptOf(store.get('concept', 'auto'));
     const req = [cc.brief ? `컨셉 「${cc.name}」 — ${cc.brief}` : '', $('#aiReq').value.trim() ? '덧붙임: ' + $('#aiReq').value.trim() : ''].filter(Boolean).join('\n');
     const r = await runAiWrite(cfg, S.src, $('#wprompt').value, req, $('#protag').value.trim(), t => msg(t));
     S.written = r.html; S.writtens = (S.writtens || []).concat([r.html]).slice(-5);
-    document.querySelector('input[name=mode][value=aihtml]').checked = true;
     msg(`AI 완성본을 받았습니다 (${Math.round(r.html.length / 1024)}KB · 요청 ${r.asks}번) — 다시 누르면 다른 판이 나옵니다`);
     await make(); selectTab('chk');
   } catch (e) {
     console.error(e);
     msg('AI 완성본 실패: ' + e.message + (e.code === 'LOGGED_OUT' ? ' — 「로그인」을 눌러 다시 로그인하세요' : e.code === 'LIMIT' ? ' — 사용량 한도입니다' : ''));
-    toast('AI 완성본 실패 — 지금 화면은 그대로 있습니다');
+    toast('AI 완성본 실패 — 다시 눌러 주세요');
   } finally { S.aiBusy = false; aiRefresh(); }
 };
 
@@ -475,3 +493,5 @@ $('#ver').textContent = 'v' + APP_VERSION + (APP_BUILD ? '.' + APP_BUILD : '');
 loadSettings();
 aiRefresh();
 window.HSMD_TOOL = { takeFile, S, aiRefresh };
+$('#readyGo').onclick = () => $('#aiDesign').click();
+$('#readyNew').onclick = () => $('#newFile').click();

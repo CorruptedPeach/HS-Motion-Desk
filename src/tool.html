@@ -45,6 +45,10 @@ textarea{resize:vertical;font-family:Consolas,"D2Coding",monospace;font-size:12p
 .dz-ic{width:64px;height:64px;border-radius:16px;background:var(--soft);display:grid;place-items:center;color:var(--pri)}
 .how{display:flex;gap:18px;margin-top:18px;color:var(--muted);font-size:13px}
 .how b{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;background:var(--pri);color:#fff;font-size:11px;margin-right:6px}
+#ready{flex:1;border:1px solid var(--line,#dde3ec);border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:10px;background:#fff;padding:30px}
+#ready[hidden]{display:none}
+#ready h2{margin:6px 0 0;font-size:22px}
+#ready p{margin:0;color:var(--muted);line-height:1.6}
 #result{flex:1;display:none;flex-direction:column;gap:12px;min-height:0}
 #result.on{display:flex}
 .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
@@ -109,14 +113,11 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
       <button class="btn pri" id="aiDesign" style="width:100%;margin-top:8px;padding:12px" disabled>AI 로 발표자료 만들기</button>
       <p class="mut" style="margin:6px 0 0">AI 가 원본을 편집해 완성본 HTML 을 직접 씁니다(2~5분, 긴 원본은 나눠 씀). 다시 누르면 다른 판이 나옵니다.</p>
       <div class="mut" id="aiRunMsg" style="margin-top:6px"></div>
-      <label class="r" style="margin-top:10px"><input type="radio" name="mode" value="aihtml"><span>AI 완성본 보기<small>AI 가 쓴 발표자료(최종본)</small></span></label>
-      <label class="r"><input type="radio" name="mode" value="rule" checked><span>기본 미리보기<small>AI 없이 바로 만든 참고용</small></span></label>
-      <label class="r" hidden><input type="radio" name="mode" value="ai"><span>AI 설계(JSON) 보기</span></label>
     </div>
     <div class="sec">
-      <h3>디자인 컨셉 <small class="mut">기본 디자인과 AI 새 디자인에 함께 쓰입니다</small></h3>
+      <h3>디자인 컨셉 <small class="mut">AI 완성본의 방향</small></h3>
       <div class="concepts" id="concepts"></div>
-      <h3 style="margin-top:14px">꾸밈</h3>
+      <div hidden><h3 style="margin-top:14px">꾸밈</h3>
       <div class="seg" id="theme"><button data-v="light" class="on">밝게</button><button data-v="dark">어둡게</button></div>
       <label class="r" style="margin-top:12px"><input type="checkbox" id="srcColors" checked><span>원본 테마 색 쓰기<small>끄면 아래 색을 씁니다</small></span></label>
       <div class="colors">
@@ -125,13 +126,13 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
         <label><input type="color" id="cAl" value="#d98a00">주의</label>
         <label><input type="color" id="cUp" value="#1f8a4c">상승</label>
         <label><input type="color" id="cDn" value="#c8371e">하락</label>
-      </div>
+      </div></div>
     </div>
     <div class="sec">
       <h3>내용</h3>
       <label class="mut" for="protag">강조할 주인공 항목(우리 기관·제품 이름)</label>
       <input type="text" id="protag" placeholder="예: 한서대학교" style="margin-top:6px">
-      <label class="r"><input type="checkbox" id="agenda" checked><span>5장 이상이면 목차 넣기</span></label>
+      <label class="r" hidden><input type="checkbox" id="agenda" checked><span>5장 이상이면 목차 넣기</span></label>
       <label class="r"><input type="checkbox" id="srcLogo" checked><span>원본 로고를 표지·머리띠에</span></label>
       <div class="row"><button class="btn sm" id="logoBtn">로고 파일 고르기</button><span class="mut" id="logoName">없음</span></div>
       <input type="file" id="logoFile" accept="image/png,image/jpeg,image/svg+xml,image/webp" hidden>
@@ -149,7 +150,15 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
       <p>PowerPoint(.pptx) · 엑셀(.xlsx) · CSV<br>글·표·차트·숫자·그림·발표자 노트를 읽어 움직이는 발표자료(단일 HTML)로 바꿉니다.<br>파일은 이 컴퓨터 밖으로 나가지 않습니다.</p>
       <button class="btn pri" id="pick">파일 고르기</button>
       <input type="file" id="file" accept=".pptx,.xlsx,.csv,.tsv,.json" hidden>
-      <div class="how"><span><b>1</b>파일 넣기</span><span><b>2</b>검수·제목 다듬기</span><span><b>3</b>HTML·PDF 저장</span></div>
+      <div class="how"><span><b>1</b>파일 넣기</span><span><b>2</b>AI 로 발표자료 만들기</span><span><b>3</b>검수 · HTML·PDF 저장</span></div>
+    </div>
+    <div id="ready" hidden>
+      <div class="dz-ic"><svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg></div>
+      <h2 id="readyName"></h2>
+      <p id="readyInfo"></p>
+      <p>왼쪽 <b>「AI 로 발표자료 만들기」</b>를 누르면 AI 가 완성본을 씁니다(2~5분).</p>
+      <div class="row" style="justify-content:center"><button class="btn pri" id="readyGo">AI 로 발표자료 만들기</button><button class="btn" id="readyNew">다른 파일</button></div>
+      <p class="mut" id="readyMsg"></p>
     </div>
     <div id="result">
       <div class="bar">
@@ -180,7 +189,7 @@ footer{padding:6px 18px;font-size:11px;color:var(--muted);background:#fff;border
       <div class="row"><button class="btn sm" id="editWPrompt">작성 지침 보기·고치기</button><span class="mut">「AI 로 발표자료 만들기」에 쓰입니다</span></div>
       <div id="wpromptBox" hidden><textarea id="wprompt" rows="18"></textarea><div class="row"><button class="btn sm" id="resetWPrompt">처음 작성 지침으로</button><button class="btn sm" id="saveWPrompt">파일로 내려받기</button></div></div>
       <textarea id="aiJson" rows="12" placeholder="AI 가 준 HTML(또는 JSON)을 여기에 붙여 넣으세요"></textarea>
-      <div class="row"><button class="btn pri sm" id="applyAi">이 답으로 만들기</button><button class="btn sm" id="backRule">규칙 연출로 돌아가기</button></div>
+      <div class="row"><button class="btn pri sm" id="applyAi">이 답으로 만들기</button></div>
       <div class="mut" id="aiMsg"></div>
     </div>
   </section>
